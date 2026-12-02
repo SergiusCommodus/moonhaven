@@ -7,7 +7,8 @@ import { rocketRumble, sfx } from '../audio/sound';
 import { BALANCE } from '../config/balance';
 import { upgradePrice } from '../core/economy';
 import { CREW } from '../config/crew';
-import { isBusy, readyCount, solarCap, syncRocket } from '../core/rules';
+import { isBusy, isTileFree, moduleAt, readyCount, solarCap, syncRocket } from '../core/rules';
+import { tierOf } from '../core/economy';
 import type { GameState, ModuleState } from '../core/state';
 import { qualityFor, type GfxLevel, type Quality } from '../render/quality';
 import type { ScreenPos, Snapshot, WorldHandlers, WorldView } from '../render/view';
@@ -281,7 +282,7 @@ export class World3D implements WorldView {
       bubble.renderOrder = 21;
       bubble.scale.setScalar(0.5);
       a.root.add(bubble);
-      const x = (i - 1) * TILE + TILE / 2;
+      const x = ((i % 5) - 2) * TILE + TILE / 2;
       const z = 0.5 * TILE;
       a.root.userData.crew = c.id;
       a.hit.userData.crew = c.id;
@@ -455,7 +456,7 @@ export class World3D implements WorldView {
 
   crewScreenPos(id: string) {
     const w = this.walkers.find((x) => x.id === id);
-    if (!w) return null;
+    if (!w || !w.a.root.visible) return null;
     return this.project(this.v1.set(w.x, 0.85, w.z));
   }
 
@@ -599,21 +600,59 @@ export class World3D implements WorldView {
       });
     }
     // Every model faces the camera a little, so fronts and doors read well.
-    model.root.rotation.y = m.kind === 'solar' ? 0 : -0.12 * (m.col - 2);
+    model.root.rotation.y = m.kind === 'solar' || (m.width || 1) > 1 ? 0 : -0.12 * (m.col - 2);
+    // Tiers 2 and 3 get a new look: a gold band, then a crest and pennant on top.
+    const tier = tierOf(m.level);
+    if (tier >= 2) model.root.add(this.tierTrim(tier, model.height));
     model.root.scale.setScalar(BSCALE);
     v.holder.add(model.root);
     v.model = model;
     v.height = model.height * BSCALE;
   }
 
+  /** Gold trim that shows a module's tier. */
+  private tierTrim(tier: number, height: number): THREE.Group {
+    const g = new THREE.Group();
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.86, 0.035, 8, 40), this.mats.gold);
+    band.rotation.x = Math.PI / 2;
+    band.position.y = 0.06;
+    g.add(band);
+    if (tier >= 3) {
+      const band2 = band.clone();
+      band2.scale.setScalar(0.93);
+      band2.position.y = 0.14;
+      g.add(band2);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.5, 6), this.mats.chrome);
+      mast.position.set(0, height + 0.2, 0);
+      g.add(mast);
+      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.11), this.mats.beaconGold);
+      star.position.set(0, height + 0.5, 0);
+      g.add(star);
+      this.pennantMat ??= new THREE.MeshStandardMaterial({ color: P.rose, roughness: 0.6, side: THREE.DoubleSide });
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.15), this.pennantMat);
+      flag.position.set(0.14, height + 0.36, 0);
+      g.add(flag);
+    }
+    return g;
+  }
+
+  private pennantMat: THREE.MeshStandardMaterial | null = null;
+
+  /** The module being moved in move mode (its own tiles count as free). */
+  movingId: string | null = null;
+
   private syncModules(state: GameState, now: number, dt: number, ctx: M.AnimCtx) {
     const seen = new Set<string>();
     for (const m of state.modules) {
       seen.add(m.id);
       const v = this.moduleView(m);
-      v.root.position.set(tileX(m.col), DECK, tileZ(m.row));
+      const width = m.width || 1;
+      v.root.position.set(tileX(m.col + (width - 1) / 2), DECK, tileZ(m.row));
+      // A wide module stretches across its tiles.
+      const wide = 1 + (width - 1) * 0.96;
+      v.hit.scale.x = wide;
       const building = m.buildingUntil !== null && now < m.buildingUntil;
-      const key = `${m.kind}${m.level}|${m.plots.length}`;
+      const key = `${m.kind}${m.level}|${m.plots.length}|${width}`;
       if (key !== v.modelKey) {
         v.modelKey = key;
         this.buildModel(v, m, state);
@@ -658,7 +697,7 @@ export class World3D implements WorldView {
           v.bar.set(p);
           v.bar.sprite.position.set(0, (building ? 1.6 : v.height) + 0.35, 0);
           // While building, the building itself grows up inside the scaffold.
-          if (building) v.holder.scale.set(0.92, 0.08 + 0.85 * ease.outCubic(p), 0.92);
+          if (building) v.holder.scale.set(0.92 * wide, 0.08 + 0.85 * ease.outCubic(p), 0.92);
           s.model.tick?.(ctx);
           M.tickBeacons(s.model.beacons, ctx);
           this.runEmitters(s.model, dt);
@@ -709,7 +748,7 @@ export class World3D implements WorldView {
       }
       if (!building) {
         if (!this.reduced) sy *= 1 + Math.sin(this.time * 1.6 + m.col + m.row * 2) * 0.004;
-        v.holder.scale.set(sx, sy, sx);
+        v.holder.scale.set(sx * wide, sy, sx);
       }
       v.holder.position.y = lift;
 
@@ -835,7 +874,7 @@ export class World3D implements WorldView {
     const { pad } = BALANCE.grid;
     for (const t of this.terrain.placeTiles) {
       const { col, row } = t.userData as { col: number; row: number };
-      t.visible = !(col === pad.col && row === pad.row) && !st.modules.some((m) => m.col === col && m.row === row);
+      t.visible = !(col === pad.col && row === pad.row) && isTileFree(st, col, row, this.movingId ?? undefined);
     }
     const pulse = this.reduced ? 0.7 : 0.55 + 0.45 * Math.sin(this.time * 4);
     this.terrain.placeMat.opacity = 0.5 + pulse * 0.5;
@@ -1239,6 +1278,11 @@ export class World3D implements WorldView {
   private syncCrew(state: GameState, dt: number) {
     for (const w of this.walkers) {
       const cs = state.crew.find((x) => x.id === w.id);
+      // Crew who have not arrived yet, or are out on the rover, are not on the base.
+      const here = !!cs && !(cs.awayUntil > this.now);
+      w.a.root.visible = here;
+      w.a.hit.visible = here;
+      if (!here) continue;
       const sleepy = !!cs && cs.mood < BALANCE.crew.sleepy;
       const cheery = !!cs && cs.mood >= BALANCE.crew.cheery;
       let p: Pose = 'idle';
@@ -1379,7 +1423,7 @@ export class World3D implements WorldView {
     for (const p of this.pods.values()) targets.push(p.hit);
     const hits = this.raycaster.intersectObjects(targets, false);
     // Crew win when close, since they are small.
-    const crewHit = hits.find((h) => h.object.userData.crew);
+    const crewHit = hits.find((h) => h.object.userData.crew && h.object.visible);
     if (crewHit && crewHit.distance - hits[0].distance < 3) {
       this.handlers.onCrew(crewHit.object.userData.crew as string);
       return;
@@ -1409,7 +1453,7 @@ export class World3D implements WorldView {
     }
     const t = this.groundTile();
     if (t) {
-      const m = st.modules.find((mm) => mm.col === t.col && mm.row === t.row);
+      const m = moduleAt(st, t.col, t.row);
       if (m) {
         this.pop(m.id);
         this.handlers.onModule(m.id);

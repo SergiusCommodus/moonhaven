@@ -1,6 +1,6 @@
 import { isMuted, isMusicOn, setMuted, setMusic, sfx, unlockAudio } from '../audio/sound';
 import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
-import { CREW, JOB_HELPS, JOB_LABEL } from '../config/crew';
+import { CREW, JOB_HELPS } from '../config/crew';
 import { GIVERS } from '../config/earth';
 import { STAMPS } from '../config/stamps';
 import { now } from '../core/clock';
@@ -17,6 +17,8 @@ import { openPostcard } from './postcard';
 import { openSettings } from './settings';
 import { Sheet } from './sheet';
 import { tickTimers } from './timers';
+import { crewPanel, fixNeed, NeedBubbles } from './crewui';
+import { moduleExtras } from './modextras';
 import { fillableOnBoards, ordersPanel, rocketWindowBlock, type BoardTab } from './boards';
 
 const MODULE_BLURB: Record<ModuleKind, string> = {
@@ -58,6 +60,10 @@ export class UI {
   private badges: Record<string, HTMLElement> = {};
   private barBtns: Record<string, HTMLElement> = {};
   private hints: Hints;
+  private needs!: NeedBubbles;
+  /** Photo mode hides the interface. */
+  photoMode = false;
+  private movingId: string | null = null;
   private placingKind: ModuleKind | null = null;
   selectedCrop: CropId = 'potato';
   private earthTaps: number[] = [];
@@ -77,6 +83,7 @@ export class UI {
       this.store.notify();
     });
     this.hints = new Hints(this);
+    this.needs = new NeedBubbles(this);
     document.addEventListener('pointerdown', () => unlockAudio(), { once: true });
     // Tiny press feedback on every button.
     root.addEventListener('pointerdown', (e) => {
@@ -219,6 +226,7 @@ export class UI {
   /** Called every animation frame. */
   frame() {
     this.hints.update();
+    this.needs.update();
   }
 
   get anyModalOpen() {
@@ -384,6 +392,7 @@ export class UI {
   }
 
   tapCrew(id: string) {
+    if (this.store.state.crew.find((c) => c.id === id)?.need && fixNeed(this, id)) return;
     sfx.hi();
     this.world.crewWave(id);
     const s = this.store.state;
@@ -466,7 +475,27 @@ export class UI {
     this.store.notify();
   }
 
+  /** Free move mode: pick a module up and tap where it should go. */
+  startMoving(id: string) {
+    const m = this.store.state.modules.find((x) => x.id === id);
+    if (!m) return;
+    this.sheet.close();
+    this.movingId = id;
+    this.placingKind = m.kind;
+    (this.world as { movingId?: string | null }).movingId = id;
+    this.world.setPlacing(true);
+    this.placeBar.hidden = false;
+    this.placeBar.replaceChildren(
+      h('img', { class: 'placebar-thumb', src: this.world.thumb(m.kind), alt: '' }),
+      h('span', {}, (m.width || 1) > 1 ? `Tap where the left end of your ${m.width}-wide ${BALANCE.modules[m.kind].name} should go` : `Tap a glowing spot to move your ${BALANCE.modules[m.kind].name}`),
+      h('button', { class: 'btn btn-small btn-ghost', onclick: () => this.stopPlacing() }, 'Cancel'),
+    );
+    this.store.notify();
+  }
+
   stopPlacing() {
+    this.movingId = null;
+    (this.world as { movingId?: string | null }).movingId = null;
     this.placingKind = null;
     this.world.setPlacing(false);
     this.placeBar.hidden = true;
@@ -480,6 +509,20 @@ export class UI {
   place(col: number, row: number) {
     const kind = this.placingKind;
     if (!kind) return;
+    if (this.movingId) {
+      const id = this.movingId;
+      const r = this.store.act((st) => R.moveModule(st, id, col, row));
+      if (!r.ok) {
+        this.fail(r);
+        return;
+      }
+      this.stopPlacing();
+      sfx.build();
+      buzz(12);
+      this.world.pop(id);
+      this.toast('Moved! Moving is always free.', 'good', 'build');
+      return;
+    }
     if (!R.isTileFree(this.store.state, col, row)) {
       sfx.soft();
       return;
@@ -554,6 +597,7 @@ export class UI {
     if (m.kind === 'habitat') wrap.append(this.habitatPanel(m));
     if (m.kind === 'galley') wrap.append(this.galleyPanel(m));
     wrap.append(this.upgradeBlock(m));
+    wrap.append(moduleExtras(this, m));
     return wrap;
   }
 
@@ -664,8 +708,9 @@ export class UI {
   private habitatPanel(m: ModuleState): Node {
     const s = this.store.state;
     const list = h('div', { class: 'crew-mini' });
-    for (const c of CREW) {
-      const cs = s.crew.find((x) => x.id === c.id)!;
+    for (const cs of s.crew) {
+      const c = CREW.find((x) => x.id === cs.id);
+      if (!c) continue;
       list.append(
         h(
           'button',
@@ -765,7 +810,7 @@ export class UI {
     const r = this.store.act((st) => R.serveMeal(st, id));
     if (!this.fail(r)) return;
     sfx.hi();
-    for (const c of CREW) this.world.crewWave(c.id);
+    for (const c of this.store.state.crew) this.world.crewWave(c.id);
     this.toast(`The crew loved the ${BALANCE.galley.recipes[id].name}!`, 'good', 'heart');
   }
 
@@ -1010,44 +1055,11 @@ export class UI {
   // ---------- Crew ----------
 
   openCrew(focus?: string) {
-    this.sheet.open('crew', 'Your Crew', () => {
-      const s = this.store.state;
-      const t = now();
-      const list = h('div', { class: 'cards' });
-      for (const c of CREW) {
-        const cs = s.crew.find((x) => x.id === c.id)!;
-        const label = R.moodLabel(cs.mood);
-        const hiReady = R.canSayHi(s, c.id, t);
-        list.append(
-          h(
-            'div',
-            { class: `card crew-card${focus === c.id ? ' focus' : ''}` },
-            h('div', { class: 'crew-top' },
-              h('img', { class: 'crew-portrait', src: this.world.thumb(`crew-${c.job}`), alt: '' }),
-              h('div', { class: 'grow' },
-                h('b', {}, c.name),
-                h('div', { class: 'muted small' }, `${JOB_LABEL[c.job]} · ${c.quirk}`),
-                h('div', { class: 'crew-mood' },
-                  h('span', { class: 'moodbar' }, h('i', { style: `transform:scaleX(${(cs.mood / 100).toFixed(2)})` })),
-                  h('span', { class: `mood mood-${label.toLowerCase()}` }, label),
-                ),
-              ),
-            ),
-            h('p', { class: 'muted small' }, JOB_HELPS[c.job]),
-            h('div', { class: 'btn-row' },
-              h('button', { class: `btn btn-small${hiReady ? ' btn-primary' : ''}`, onclick: () => this.sayHi(c.id) }, hiReady ? `Say hi  +${BALANCE.crew.sayHi.mood}` : 'Chat'),
-              h('button', { class: 'btn btn-small', onclick: () => this.snack(c.id) }, `Share a snack  +${BALANCE.crew.snackMood}`),
-            ),
-          ),
-        );
-      }
-      list.append(h('p', { class: 'muted small center' }, 'Cheery crew work faster. Sleepy crew just go a little slower. Cheer comes back on its own.'));
-      return list;
-    }, { icon: 'crew' });
+    this.sheet.open('crew', 'Your Crew', () => crewPanel(this, focus), { icon: 'crew' });
     this.refresh();
   }
 
-  private sayHi(id: string) {
+  sayHiTo(id: string) {
     const r = this.store.act((st, t) => R.sayHi(st, id, t));
     if (!r.ok) return;
     const c = CREW.find((x) => x.id === id)!;
@@ -1056,7 +1068,7 @@ export class UI {
     this.toast(`${c.name.split(' ')[0]}: "${r.value}"`, 'info', 'heart');
   }
 
-  private snack(id: string) {
+  snackFor(id: string) {
     const r = this.store.act((st) => R.shareSnack(st, id));
     if (!this.fail(r)) return;
     sfx.plant();
@@ -1064,7 +1076,6 @@ export class UI {
     const c = CREW.find((x) => x.id === id)!;
     this.toast(`${c.name.split(' ')[0]} munches some ${BALANCE.crops[r.value!].short}. Yum!`, 'good', ITEM_ICON[r.value!]);
   }
-
   // ---------- Pantry ----------
 
   openPantry() {

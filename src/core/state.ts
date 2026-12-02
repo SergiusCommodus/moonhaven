@@ -37,10 +37,24 @@ export interface ModuleState {
   cooking: CookingState | null;
 }
 
+export interface CrewNeed {
+  /** Which need (see config/crew.ts NEEDS). */
+  id: string;
+  at: number;
+}
+
 export interface CrewState {
   id: string;
   mood: number;
   lastHiAt: number;
+  /** The module this crew member works in, or null. */
+  assigned: string | null;
+  /** Something small they would love, with a one tap fix. */
+  need: CrewNeed | null;
+  /** Out on a rover expedition until this time (0 = home). */
+  awayUntil: number;
+  /** When they arrived at the colony. */
+  joinedAt: number;
 }
 
 /** home = nothing on the pad; flying = on the way; landed = cargo to unload; loading = cargo slots open until it departs. */
@@ -135,6 +149,9 @@ export interface Stats {
   cratesShipped: number;
   grandShipments: number;
   carePackagesOpened: number;
+  merges: number;
+  needsFixed: number;
+  hellos: number;
 }
 
 export interface GameState {
@@ -173,6 +190,8 @@ export interface GameState {
   orders: OrderState[];
   /** When the next letter from Earth arrives. */
   mailAt: number;
+  /** Play time when the next crew need may show up. */
+  nextNeedPlayMs: number;
   rocketWindow: RocketWindowState | null;
   grand: GrandShipmentState | null;
   /** Earned gifts waiting to be opened. Contents are fixed and shown before opening. */
@@ -221,7 +240,8 @@ export function createNewState(now: number): GameState {
     pantry: zeroRecord(CROP_IDS),
     meals: zeroRecord(RECIPE_IDS),
     modules: [makeModule('m1', 'habitat', 1, 1, null), makeModule('m2', 'greenhouse', 2, 3, null)],
-    crew: CREW.map((c) => ({ id: c.id, mood: BALANCE.crew.startMood, lastHiAt: 0 })),
+    crew: CREW.filter((c) => c.arrives <= 1).map((c) => ({ id: c.id, mood: BALANCE.crew.startMood, lastHiAt: 0, assigned: ({ dot: 'm2', gus: 'm1', vera: 'm1' } as Record<string, string>)[c.id] ?? null, need: null, awayUntil: 0, joinedAt: now })),
+    nextNeedPlayMs: 0,
     rocket: { status: 'home', launchedAt: 0, arrivesAt: 0, tripMs: 0, liftoffScore: null },
     pods: [],
     boosts: [],
@@ -242,6 +262,9 @@ export function createNewState(now: number): GameState {
       cratesShipped: 0,
       grandShipments: 0,
       carePackagesOpened: 0,
+      merges: 0,
+      needsFixed: 0,
+      hellos: 0,
     },
     tutorial: { planted: false, built: false, harvested: false, ordered: false, unloaded: false },
     stamps: [],
@@ -305,7 +328,7 @@ export function migrate(raw: unknown, now: number): GameState {
     tutorial: { ...fresh.tutorial, ...(s.tutorial ?? {}) },
     rocket: { ...fresh.rocket, ...(s.rocket ?? {}) },
     modules: Array.isArray(s.modules) && s.modules.length ? s.modules.map((m) => ({ ...makeModule(m.id, m.kind, m.col, m.row, null), ...m })) : fresh.modules,
-    crew: fresh.crew.map((c) => ({ ...c, ...(s.crew?.find((x) => x.id === c.id) ?? {}) })),
+    crew: [...fresh.crew.map((c) => ({ ...c, ...(s.crew?.find((x) => x.id === c.id) ?? {}) })), ...(Array.isArray(s.crew) ? s.crew.filter((x) => x && CREW.some((p) => p.id === x.id) && !fresh.crew.some((f) => f.id === x.id)).map((x) => ({ ...fresh.crew[0], ...x })) : [])].map((c) => ({ ...c, assigned: c.assigned ?? null, need: c.need ?? null, awayUntil: Number(c.awayUntil) || 0, joinedAt: Number(c.joinedAt) || now })),
     pods: Array.isArray(s.pods) ? s.pods : [],
     boosts: Array.isArray(s.boosts) ? s.boosts : [],
     seenLaunchIds: Array.isArray(s.seenLaunchIds) ? s.seenLaunchIds : [],
@@ -326,7 +349,7 @@ export function migrate(raw: unknown, now: number): GameState {
   // Colonies from before names existed keep the name everyone knew.
   if (typeof merged.colonyName !== 'string' || (!merged.colonyName && s.modules)) merged.colonyName = s.modules ? 'Moonhaven' : '';
   for (const m of merged.modules) if (![1, 2, 3].includes(m.width)) m.width = 1;
-  for (const n of ['credits', 'parts', 'solarBank', 'lastTick', 'createdAt', 'nextId', 'mailAt', 'sessions', 'playMs', 'craters'] as const) {
+  for (const n of ['credits', 'parts', 'solarBank', 'lastTick', 'createdAt', 'nextId', 'mailAt', 'sessions', 'playMs', 'craters', 'nextNeedPlayMs'] as const) {
     if (typeof merged[n] !== 'number' || !Number.isFinite(merged[n])) merged[n] = fresh[n];
   }
   // A clock that jumped backwards should never take anything away.

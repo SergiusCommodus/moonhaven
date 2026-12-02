@@ -171,6 +171,15 @@ export const BALANCE = {
     sayHi: { mood: 6, cooldownSeconds: 1 * HOUR },
     snackMood: 15,
     mealMood: 30,
+    /** Each crew member working in a module adds this much output (skill match / any other). */
+    matchBonus: 0.08,
+    otherBonus: 0.03,
+    /** Needs: one shows up about this often while the game is open (minutes of play). */
+    needEveryMinutes: 8,
+    /** No needs in the first minutes of a brand new colony. */
+    needGraceMinutes: 4,
+    maxNeeds: 2,
+    needMood: 12,
   },
 
   rocket: {

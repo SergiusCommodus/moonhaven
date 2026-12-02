@@ -147,3 +147,189 @@
 .keep.missing {
   opacity: 0.35;
 }
+
+/* ---------- Crew ---------- */
+.crew-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 4px;
+}
+.skill {
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--panel-3);
+  white-space: nowrap;
+}
+.skill-greenThumb { background: #1f5a44; }
+.skill-tinkerer { background: #6a4a16; }
+.skill-charm { background: #6a2a4c; }
+.skill-navigator { background: #2f3f7a; }
+.crew-place {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: rgba(11, 10, 31, 0.35);
+}
+.need-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: #fff4e0;
+  color: var(--ink);
+}
+.need-says {
+  flex: 1;
+  font-weight: 700;
+  font-size: 13px;
+}
+.crew-tools {
+  border-style: dashed;
+}
+.crew-block,
+.merge-block,
+.tier-block {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+}
+.tier-block {
+  flex-direction: column;
+  align-items: stretch;
+}
+.merge-block.can {
+  border-color: var(--gold);
+  background: radial-gradient(circle at 10% 50%, rgba(217, 154, 43, 0.22), transparent 60%), var(--card);
+}
+.crew-faces {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.face-btn {
+  position: relative;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.face-btn .crew-face,
+.face-empty {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.face-empty {
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed var(--line-2);
+  color: var(--muted);
+  font-weight: 800;
+}
+.face-star {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  font-size: 12px;
+  color: var(--gold-l);
+  text-shadow: 0 1px 0 #000;
+}
+.tier-pips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.tier-pip {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: rgba(11, 10, 31, 0.4);
+  border: 1.5px solid var(--line);
+  font-size: 12px;
+}
+.tier-pip.on {
+  border-color: var(--gold);
+  background: rgba(217, 154, 43, 0.16);
+}
+.milestone {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.mod-extras .actions {
+  margin-top: 8px;
+}
+
+/* Need bubbles over heads */
+.need-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.need-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: 170px;
+  padding: 8px 10px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--cream);
+  color: var(--ink);
+  font: 700 12px/1.25 system-ui, sans-serif;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+  animation: need-in 0.4s var(--spring);
+}
+.need-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -9px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  background: var(--cream);
+  border-right: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+  transform: rotate(45deg);
+}
+.need-fix {
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+}
+.need-bubble.out {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+@keyframes need-in {
+  from {
+    opacity: 0;
+    scale: 0.6;
+  }
+}

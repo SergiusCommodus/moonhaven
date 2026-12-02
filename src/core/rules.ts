@@ -5,8 +5,9 @@
  */
 import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
 import { GIVERS, LETTERS } from '../config/earth';
-import { CREW, type Job } from '../config/crew';
+import { CREW, SKILL_MODULES, type Job } from '../config/crew';
 import { advanceBoards, countBoardOrder, openRocketWindow } from './boards';
+import { autoAssign, welcomeArrivals } from './crew';
 import { byLevel, buildPrice, milestoneMult, moodBonus, upgradePrice, widthMult } from './economy';
 import { emptyPlots, levelForXp, makeModule, xpForLevel, type Cargo, type GameState, type ModuleState, type OrderItem, type OrderState } from './state';
 
@@ -179,6 +180,7 @@ export function advance(state: GameState, now: number): AdvanceResult {
     finished.push(m);
     if (kind === 'build') {
       m.buildingUntil = null;
+      autoAssign(state, at, true);
     } else {
       m.upgradingUntil = null;
       m.level = Math.min(BALANCE.upgrades.maxLevel, m.level + 1);
@@ -189,11 +191,13 @@ export function advance(state: GameState, now: number): AdvanceResult {
       stamps.push(...award(state, 'upgrade-any'));
       stamps.push(...gainXp(state, BALANCE.xp.upgrade * m.level));
       if (m.level >= BALANCE.upgrades.maxLevel) stamps.push(...award(state, 'max-level'));
+      if (m.level >= 7) stamps.push(...award(state, 'tier-3'));
     }
   }
   stepTime(state, now);
   ensureOrders(state, now);
   stamps.push(...advanceBoards(state, now));
+  welcomeArrivals(state);
   return { stamps, finished };
 }
 
@@ -238,11 +242,91 @@ export function buildUnlockLevel(state: GameState, kind: ModuleKind): number {
   return t[Math.min(countOf(state, kind), t.length - 1)];
 }
 
-export function isTileFree(state: GameState, col: number, row: number): boolean {
+/** The module covering a tile (wide modules cover several), or undefined. */
+export function moduleAt(state: GameState, col: number, row: number): ModuleState | undefined {
+  return state.modules.find((m) => m.row === row && col >= m.col && col < m.col + (m.width || 1));
+}
+
+export function isTileFree(state: GameState, col: number, row: number, ignoreId?: string): boolean {
   const { cols, rows, pad } = BALANCE.grid;
   if (col < 0 || row < 0 || col >= cols || row >= rows) return false;
   if (col === pad.col && row === pad.row) return false;
-  return !state.modules.some((m) => m.col === col && m.row === row);
+  const m = moduleAt(state, col, row);
+  return !m || m.id === ignoreId;
+}
+
+/** Can a module of this width sit with its left end at col, row? */
+export function canPlace(state: GameState, col: number, row: number, width: number, ignoreId?: string): boolean {
+  for (let i = 0; i < width; i++) if (!isTileFree(state, col + i, row, ignoreId)) return false;
+  return true;
+}
+
+// ---------- Merging and moving ----------
+
+/** Only kinds you can own several of can merge. */
+export function canMergeKind(kind: ModuleKind): boolean {
+  return BALANCE.modules[kind].maxCount > 1;
+}
+
+/** Neighbours in the same row that could merge with this module right now. */
+export function mergePartners(state: GameState, m: ModuleState, now: number): ModuleState[] {
+  if (!canMergeKind(m.kind) || isBusy(m, now) || m.buildingUntil !== null) return [];
+  return state.modules.filter(
+    (o) =>
+      o.id !== m.id &&
+      o.kind === m.kind &&
+      o.row === m.row &&
+      o.level === m.level &&
+      o.buildingUntil === null &&
+      !isBusy(o, now) &&
+      (o.width || 1) + (m.width || 1) <= 3 &&
+      (o.col + (o.width || 1) === m.col || m.col + (m.width || 1) === o.col),
+  );
+}
+
+/** Why a module cannot merge yet, in plain words (or null if it can). */
+export function mergeHint(state: GameState, m: ModuleState, now: number): string | null {
+  if (!canMergeKind(m.kind)) return null;
+  if ((m.width || 1) >= 3) return 'Already as wide as it gets.';
+  if (mergePartners(state, m, now).length) return null;
+  const same = state.modules.filter((o) => o.id !== m.id && o.kind === m.kind);
+  if (!same.length) return `Build another ${BALANCE.modules[m.kind].name} right next to it to merge them into one wide module.`;
+  return `Put another level ${m.level} ${BALANCE.modules[m.kind].name} right beside it in the same row to merge.`;
+}
+
+/**
+ * Merge two side by side modules of the same kind and level into one wide module.
+ * Free and instant. Crops keep growing, crew move over, and the wide module earns a bonus.
+ */
+export function mergeModules(state: GameState, aId: string, bId: string, now: number): Result<ModuleState> {
+  const a = state.modules.find((x) => x.id === aId);
+  const b = state.modules.find((x) => x.id === bId);
+  if (!a || !b) return fail('Module not found.');
+  if (!mergePartners(state, a, now).includes(b)) return fail('These two cannot merge right now.');
+  advance(state, now);
+  const [left, right] = a.col < b.col ? [a, b] : [b, a];
+  left.width = (left.width || 1) + (right.width || 1);
+  if (left.kind === 'greenhouse') {
+    left.plots = [...left.plots, ...right.plots];
+    const want = plotsFor(left.level, left.width);
+    while (left.plots.length < want) left.plots.push(...emptyPlots(1));
+  }
+  for (const c of state.crew) if (c.assigned === right.id) c.assigned = left.id;
+  state.modules = state.modules.filter((x) => x.id !== right.id);
+  state.stats.merges = (state.stats.merges ?? 0) + 1;
+  const stamps = award(state, left.width >= 3 ? 'merge-3' : 'merge-2');
+  stamps.push(...gainXp(state, BALANCE.xp.build));
+  return { ok: true, value: left, stamps };
+}
+
+/** Free move mode: pick a module up and put it on any free tiles. */
+export function moveModule(state: GameState, id: string, col: number, row: number): Result<ModuleState> {
+  const m = state.modules.find((x) => x.id === id);
+  if (!m) return fail('Module not found.');
+  if (!canPlace(state, col, row, m.width || 1, m.id)) return fail('It does not fit there.');
+  m.col = col;
+  m.row = row;
+  return { ok: true, value: m };
 }
 
 export function build(state: GameState, kind: ModuleKind, col: number, row: number, now: number): Result<ModuleState> {
@@ -566,6 +650,7 @@ export function gainXp(state: GameState, n: number): string[] {
     addCredits(state, r.credits * state.level);
     state.parts += r.parts * state.level;
     state.pendingLevelUps.push(state.level);
+    welcomeArrivals(state);
     if (state.level >= 5) stamps.push(...award(state, 'level-5'));
     if (state.level >= 10) stamps.push(...award(state, 'level-10'));
   }
@@ -771,9 +856,21 @@ export function awaySummary(state: GameState, awayMs: number, buildsDone: number
 
 // ---------- Crew at work (filled in by the crew systems) ----------
 
-/** Extra output from the crew working in a module (0 = none). Never negative. */
-export function crewBonus(_state: GameState, _m: ModuleState): number {
-  return 0;
+/**
+ * Extra output from the crew working in a module. Each worker adds a little (more with a
+ * matching skill), and their average mood adds 0 to 10% on top. Never negative.
+ */
+export function crewBonus(state: GameState, m: ModuleState): number {
+  const workers = state.crew.filter((c) => c.assigned === m.id && !(c.awayUntil > state.lastTick));
+  if (!workers.length) return 0;
+  let b = 0;
+  let mood = 0;
+  for (const c of workers) {
+    const p = CREW.find((x) => x.id === c.id);
+    b += p && SKILL_MODULES[p.skill].includes(m.kind) ? BALANCE.crew.matchBonus : BALANCE.crew.otherBonus;
+    mood += moodBonus(c.mood);
+  }
+  return b + mood / workers.length;
 }
 
 /** A gentle incident can slow one module down for a while (1 = normal). */

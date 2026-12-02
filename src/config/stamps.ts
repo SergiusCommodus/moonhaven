@@ -29,6 +29,11 @@ export const STAMPS: StampDef[] = [
   { id: 'mail-first', title: 'You’ve Got Mail', hint: 'Open a letter from Earth', icon: '💌' },
   { id: 'level-5', title: 'Growing Town', hint: 'Reach colony level 5', icon: '🏡' },
   { id: 'level-10', title: 'Moon Metropolis', hint: 'Reach colony level 10', icon: '🌆' },
+  { id: 'need-first', title: 'A Little Kindness', hint: 'Help a crew member with something they need', icon: '💝' },
+  { id: 'needs-10', title: 'Crew’s Best Friend', hint: 'Help the crew 10 times', icon: '🫶' },
+  { id: 'merge-2', title: 'Better Together', hint: 'Merge two modules into one wide one', icon: '🤝' },
+  { id: 'merge-3', title: 'Wide Load', hint: 'Make a module three tiles wide', icon: '↔️' },
+  { id: 'tier-3', title: 'Gold Standard', hint: 'Get a module to tier 3 (level 7)', icon: '🥇' },
   { id: 'rocket-full', title: 'Packed to the Fins', hint: 'Send a rocket home with every slot loaded', icon: '🧳' },
   // Collector series: one every few orders on any board.
   ...[

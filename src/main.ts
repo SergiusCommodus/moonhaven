@@ -7,6 +7,7 @@ import { checkClock, now, resyncClock } from './core/clock';
 import { analytics } from './services/analytics';
 import * as R from './core/rules';
 import { Store } from './game/store';
+import { maybeNeed } from './core/crew';
 import { getGfxChoice, supportsWebGL2 } from './render/quality';
 import type { WorldDriver, WorldHandlers } from './render/view';
 import { feed } from './services/launches';
@@ -165,6 +166,8 @@ async function start() {
   setInterval(() => {
     if (checkClock()) analytics.track('error', { message: 'clock_jump' });
     store.tick(!document.hidden);
+    // Small crew needs only appear while the game is open and visible.
+    if (!document.hidden && maybeNeed(store.state, now())) store.save();
     watchLandings();
   }, 1000);
 

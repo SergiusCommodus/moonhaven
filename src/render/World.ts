@@ -1066,7 +1066,9 @@ export class World {
     const L = this.L;
     const s = L.tileW;
     for (const c of this.crew) {
-      const cs = state.crew.find((x) => x.id === c.id)!;
+      const cs = state.crew.find((x) => x.id === c.id);
+      c.root.visible = !!cs && !(cs.awayUntil > this.now);
+      if (!cs || !c.root.visible) continue;
       const profile = CREW.find((x) => x.id === c.id)!;
       const sleepy = cs.mood < BALANCE.crew.sleepy;
       const cheery = cs.mood >= BALANCE.crew.cheery;
@@ -1225,6 +1227,7 @@ export class World {
     let best: CrewWalker | null = null;
     let bestD = s * 0.32;
     for (const c of this.crew) {
+      if (!c.root.visible) continue;
       const d = Math.hypot(x - c.root.x, y - (c.root.y - s * 0.2));
       if (d < bestD) {
         bestD = d;

@@ -84,3 +84,7 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **Rocket Window = a new `loading` rocket state.** Unloading no longer sends the rocket straight home; it waits on the pad with cargo slots for 45 minutes or until you tap Launch now. You cannot order the next rocket while one is loading, but Launch now is always one tap. Slots pay when the rocket leaves (1.5x selling price plus 1 part each), so a partial load always pays.
 - **Grand Shipment weeks start Monday 00:00 UTC** and stay open 6 days. Each crate pays when shipped, so missing the end loses nothing already shipped. It starts at colony level 3 so new players are not overwhelmed.
 - **Collector stamps every 5 orders** on any board (12 in the series), plus 8 rare Grand Shipment stamps with a gold edge.
+- **Merging is free and instant** and needs the same kind and the same level, side by side in one row. Crops keep growing and crew move over. The wide module stretches in 3D rather than using new models, to keep the scene light.
+- **Moving is free**, any time a module is not under construction. A wide module needs all its tiles free.
+- **Crew arrive with colony levels** (3 founders, then one every 2 levels up to 10). Auto assign puts skill matches first, then helps where output matters most (solar, greenhouse, galley, habitat).
+- **Needs only appear while the game is open**, never in the first 4 minutes of a new colony, at most 2 at a time, about every 8 minutes of play. Tapping the bubble or the crew member fixes it.
