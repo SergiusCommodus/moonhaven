@@ -730,7 +730,7 @@ export class World3D implements WorldView {
       v.bubble.visible = !!icon;
       if (icon) {
         const k = clamp01((this.time - v.bubbleAt) / 0.45);
-        const s = (this.reduced ? 1 : ease.outBack(k)) * 0.78;
+        const s = (this.reduced ? 1 : ease.outBack(k)) * 1.05;
         v.bubble.scale.set(s, s, 1);
         v.bubble.position.y = v.height + 0.5 + (this.reduced ? 0 : Math.sin(this.time * 3 + m.col + m.row) * 0.06);
       }
@@ -951,9 +951,9 @@ export class World3D implements WorldView {
     b.visible = on;
     if (on) {
       const k = clamp01((this.time - this.landedAt - 0.5) / 0.45);
-      const s = (this.reduced ? 1 : ease.outBack(k)) * 0.8;
+      const s = (this.reduced ? 1 : ease.outBack(k)) * 1.05;
       b.scale.set(s, s, 1);
-      b.position.set(pad.x, 3.5 + (this.reduced ? 0 : Math.sin(this.time * 3) * 0.06), pad.z);
+      b.position.set(pad.x, 3.3 + (this.reduced ? 0 : Math.sin(this.time * 3) * 0.06), pad.z);
     }
   }
 

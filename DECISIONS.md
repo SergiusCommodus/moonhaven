@@ -63,3 +63,10 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **Little-planet ground**: the Moon ground curves away beyond the base. This lets the camera look down at the base and still show the horizon, Earth and the sky on a phone.
 - **Real Earth pictures from NASA** (public domain): Blue Marble for the day side and City Lights for the night side. Clouds are painted in code. Nothing else comes from outside. See CREDITS.md.
 - **Classic 2D stays** as a backup for weak or old devices. It is chosen automatically when WebGL 2 is missing.
+- **The sky is tipped toward the camera.** Looking down at the base hides most of a real sky, so the stars, Earth and planets are rotated about 24 degrees down to fill the space above the curved horizon. The sunlight on the base still comes from the true sun direction. Earth and planets are placed per screen shape (phone tall, laptop wide) so they are always in view.
+- **Earth always shows its friendly side.** Its light is leaned toward the camera, so you mostly see blue oceans and clouds with a sliver of glowing city lights, never a dark disc.
+- **Night is cozy, not dark.** A soft blue "earthshine" light keeps the base readable at night, while windows, lamps and beacons glow.
+- **Bubbles stay calm.** Tap bubbles are drawn just under the glow threshold so they never blur into bright blobs.
+- **Rocket launches are a show you can watch, not a chore.** The trip home plays by itself after unloading: countdown, venting, ignition, liftoff, booster drop, and the camera gently follows, then settles back.
+- **The loading screen waits for the first real picture**, so the game never opens on a blank black screen.
+- **Auto quality only steps down after two slow 5-second stretches**, ignoring the first 8 seconds and one-off hitches, so a phone does not drop to Low just because it was busy at start.

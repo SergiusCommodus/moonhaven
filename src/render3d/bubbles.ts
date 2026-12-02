@@ -114,7 +114,7 @@ export function bubbleMaterial(kind: string): THREE.SpriteMaterial {
     const t = new THREE.CanvasTexture(draw(kind));
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
-    m = new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, toneMapped: false });
+    m = new THREE.SpriteMaterial({ map: t, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, color: new THREE.Color(0.86, 0.86, 0.86) });
     cache.set(kind, m);
   }
   return m;
@@ -133,7 +133,7 @@ export class ProgressBar {
     this.cv.height = 48;
     this.tex = new THREE.CanvasTexture(this.cv);
     this.tex.colorSpace = THREE.SRGBColorSpace;
-    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, depthTest: false, depthWrite: false, transparent: true, toneMapped: false }));
+    this.sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tex, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, color: new THREE.Color(0.86, 0.86, 0.86) }));
     this.sprite.scale.set(1.3, 0.245, 1);
     this.sprite.renderOrder = 20;
   }

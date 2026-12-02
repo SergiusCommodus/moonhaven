@@ -1,6 +1,52 @@
 ﻿# Progress
 
-## VISUAL UPGRADE RUN (December 2, 2026), in progress
+## FINISH REPORT: VISUAL UPGRADE RUN (December 2, 2026)
+
+**1. Live link:** https://sergiuscommodus.github.io/moonhaven/
+
+**2. Done**
+- V1 World: 3D Moon ground with hills, craters and a dust texture. It curves away like a small planet. Low sun with long soft shadows. Pinch or wheel zoom, drag pan, two-finger twist or right-drag to turn a little. Tap to select still works.
+- V2 Sky: thousands of twinkling, slowly drifting stars and a Milky Way band. NASA Earth turning slowly, with clouds, city lights and a blue edge glow. A ringed planet and two far planets. Shooting stars, satellites, and a 12-minute day/night cycle.
+- V3 Buildings: 3D models with glass domes, chrome, panels and bolts. Lit windows at night and beacons. Solar panels follow the sun, the drill spins, grow lights pulse, steam puffs. Building shows scaffolding, sparks and a rising progress bar, then settles with a bounce and a dust puff.
+- V4 Crops: growth stages from seed to ripe, gentle sway, glow, a sparkle when ripe, and leaves and sparkles on harvest.
+- V5 Crew: walk the plaza paths, idle, stretch, look at Earth, carry crates, and wave with a heart when tapped. Each has a visor light and looks a little different.
+- V6 Rockets: detailed finned rocket. The landing has a retro burn, dust and a squash on touchdown, and the rover drives over. After unloading: countdown, venting, ignition, smoke, ground light, camera shake and follow, and booster drop. Liftoff mini game restyled with a shaded rocket, gantry, smoke, flame and a chrome gauge.
+- V7 Effects: bloom, soft shadows, dust in the air, small lens flare, and a smooth camera glide to a building when its panel opens. All turned down on Low.
+- V8 Sound: layered ambience (hum and air-system wind), a rocket rumble that grows with the launch, countdown beeps, and soft button clicks. The mute switch still works.
+- V9 Speed: Auto/High/Medium/Low/Classic 2D in Settings. Auto picks by device and steps down if frames drop. The 3D code (190 KB zipped) loads only when needed, the first file is small, Earth pictures load after start, and there is a new loading screen with a rocket that waits for the first real frame.
+- V10 Check: played at phone (375x812) and laptop size. Fixed crew taps, place markers hidden under the plaza, bubble glare, the blank first frame, and buzz before the first tap. 18 of 18 tests pass. No console errors.
+
+**Not done**
+- Not measured on a real iPhone. "60fps at 4K" is unproven: sharpness is capped at 2x pixels to keep phones cool.
+- Crops do not fly in 3D to the counter. The existing 2D reward flight to the top bar still plays.
+- Rover unloading is simple (crates hop onto the rover); there are no ramp or arm animations.
+
+**3. Three-minute phone test**
+1. Open the live link on your phone. Wait for the rocket loading screen.
+2. Pinch to zoom in and out, drag to move around, then twist two fingers to turn a little.
+3. Tap the Greenhouse. The camera glides to it and the panel opens. Plant potatoes, then close the panel.
+4. Tap a crew member. They wave and a heart pops up.
+5. Tap Build, pick a Solar Farm and tap a glowing spot. Watch the scaffolding go up.
+6. Tap Rocket, then Liftoff!, and hold the button for a few seconds.
+7. Look up: Earth, the ringed planet and stars. Wait for a shooting star.
+8. Open Settings and look at Graphics. Try Low, then go back to Auto.
+
+**4. Slow on phones, and what was turned down**
+- Heaviest: bloom (glow) and sun shadows at full sharpness, then the particle smoke during launches.
+- Phones start on Medium: smaller shadow map (1024), no extra smoothing (MSAA off), fewer stars and particles.
+- Low: no shadows, no bloom, no lens flare, no dust in the air, 1.25x sharpness, fewer rocks and stars.
+- Auto steps down from High to Medium to Low after two slow 5-second stretches and remembers it on that device.
+
+**5. Top 5 next**
+1. Test on a real iPhone and Android and tune Medium for a steady 60fps.
+2. Crops fly in 3D from the greenhouse into the pantry.
+3. A rover ramp and arm that unload crates one by one.
+4. A short camera tour when a new colony level is reached.
+5. Seasonal touches: an Earthrise event and holiday lights on the domes.
+
+What to do next: Open the live link on your phone and run the 3-minute test.
+
+## VISUAL UPGRADE RUN (December 2, 2026)
 
 ### BEFORE (the look at the start of this run)
 - **Flat 2D picture** drawn with PixiJS. The base is a 5 by 5 grid seen from a fixed front-on angle. There is no camera, zoom or pan.
