@@ -2,8 +2,12 @@ import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type Recip
 import { CREW } from '../config/crew';
 import type { CarePackage } from './extras';
 
-/** Save schema version. 3 = wide modules, crew skills, boards, expeditions (December 2026). */
-export const SAVE_VERSION = 3;
+/**
+ * Save schema version.
+ * 3 = wide modules, crew skills, order boards (December 2026).
+ * 4 = mishaps, colony log, rover trips, daily goals, Moon Man, events, crater snapshots.
+ */
+export const SAVE_VERSION = 4;
 
 export interface Cargo {
   credits: number;
@@ -152,6 +156,14 @@ export interface Stats {
   merges: number;
   needsFixed: number;
   hellos: number;
+  incidentsFixed: number;
+  expeditions: number;
+  goalsDone: number;
+  moonManGifts: number;
+  photos: number;
+  visits: number;
+  harvests: number;
+  plantings: number;
 }
 
 export interface GameState {
@@ -198,6 +210,94 @@ export interface GameState {
   carePackages: CarePackage[];
   /** Cosmetic decor and finds on the shelf. */
   keepsakes: string[];
+  /** The one gentle mishap going on right now, if any. Only ever starts while the game is open. */
+  incident: IncidentState | null;
+  /** Play time when the next mishap may happen. */
+  nextIncidentPlayMs: number;
+  /** The colony log: funny lines about what happened. Newest last. */
+  log: LogLine[];
+  /** Rover trips out and back. */
+  expeditions: Expedition[];
+  /** Three goals a day. */
+  daily: DailyState | null;
+  /** The Moon Man drops by now and then with a small gift. */
+  moonMan: { nextPlayMs: number; peeking: boolean; visits: number };
+  /** Holiday event progress by event id: counters at the start and goals claimed. */
+  events: Record<string, EventProgress>;
+  /** Older colonies kept as snapshots after founding a New Crater. */
+  snapshots: ColonySnapshot[];
+}
+
+export interface IncidentState {
+  id: string;
+  startedAt: number;
+  /** When it sorts itself out if nobody helps. Helping just makes it faster. */
+  endsAt: number;
+  taps: number;
+  needTaps: number;
+  moduleId: string | null;
+}
+
+export interface LogLine {
+  at: number;
+  text: string;
+  icon: string;
+}
+
+export interface ExpeditionFind {
+  credits: number;
+  parts: number;
+  keepsake?: string;
+  stamp?: string;
+}
+
+export interface Expedition {
+  id: string;
+  crewId: string;
+  routeId: string;
+  startedAt: number;
+  returnsAt: number;
+  /** Typewriter log lines, each shown once its time comes. */
+  lines: { at: number; text: string }[];
+  finds: ExpeditionFind;
+  letter: string;
+  /** Collected by the player after return. */
+  done: boolean;
+}
+
+export interface DailyGoal {
+  id: string;
+  /** Which stat it counts. */
+  stat: string;
+  target: number;
+  /** Stat value when the goal was handed out. */
+  base: number;
+  text: string;
+  reward: { credits?: number; parts?: number; keepsake?: string; stamp?: string };
+  claimed: boolean;
+}
+
+export interface DailyState {
+  /** Day number (days since 2024-01-01 UTC). */
+  day: number;
+  goals: DailyGoal[];
+  swapUsed: boolean;
+  /** All three done: a Care Package is given once. */
+  bonusGiven: boolean;
+}
+
+export interface EventProgress {
+  base: Record<string, number>;
+  claimed: number[];
+}
+
+export interface ColonySnapshot {
+  crater: number;
+  name: string;
+  level: number;
+  savedAt: number;
+  stamps: number;
+  modules: { kind: ModuleKind; col: number; row: number; width: number; level: number }[];
 }
 
 function zeroRecord<K extends string>(keys: readonly K[]): Record<K, number> {
@@ -265,6 +365,14 @@ export function createNewState(now: number): GameState {
       merges: 0,
       needsFixed: 0,
       hellos: 0,
+      incidentsFixed: 0,
+      expeditions: 0,
+      goalsDone: 0,
+      moonManGifts: 0,
+      photos: 0,
+      visits: 0,
+      harvests: 0,
+      plantings: 0,
     },
     tutorial: { planted: false, built: false, harvested: false, ordered: false, unloaded: false },
     stamps: [],
@@ -278,6 +386,14 @@ export function createNewState(now: number): GameState {
     grand: null,
     carePackages: [],
     keepsakes: [],
+    incident: null,
+    nextIncidentPlayMs: 0,
+    log: [],
+    expeditions: [],
+    daily: null,
+    moonMan: { nextPlayMs: 0, peeking: false, visits: 0 },
+    events: {},
+    snapshots: [],
   };
 }
 
@@ -339,6 +455,13 @@ export function migrate(raw: unknown, now: number): GameState {
     keepsakes: Array.isArray(s.keepsakes) ? s.keepsakes : [],
     rocketWindow: s.rocketWindow && Array.isArray(s.rocketWindow.slots) ? s.rocketWindow : null,
     grand: s.grand && Array.isArray(s.grand.crates) ? s.grand : null,
+    incident: s.incident && typeof s.incident.id === 'string' ? s.incident : null,
+    log: Array.isArray(s.log) ? s.log.filter((l) => l && typeof l.text === 'string').slice(-60) : [],
+    expeditions: Array.isArray(s.expeditions) ? s.expeditions.filter((e) => e && Array.isArray(e.lines) && e.finds) : [],
+    daily: s.daily && Array.isArray(s.daily.goals) ? s.daily : null,
+    moonMan: { ...fresh.moonMan, ...(s.moonMan ?? {}) },
+    events: s.events && typeof s.events === 'object' ? s.events : {},
+    snapshots: Array.isArray(s.snapshots) ? s.snapshots : [],
   };
   if (merged.rocket.status === 'loading' && !merged.rocketWindow) merged.rocket.status = 'home';
   if (typeof s.xp !== 'number' || !Number.isFinite(s.xp)) {
@@ -349,7 +472,7 @@ export function migrate(raw: unknown, now: number): GameState {
   // Colonies from before names existed keep the name everyone knew.
   if (typeof merged.colonyName !== 'string' || (!merged.colonyName && s.modules)) merged.colonyName = s.modules ? 'Moonhaven' : '';
   for (const m of merged.modules) if (![1, 2, 3].includes(m.width)) m.width = 1;
-  for (const n of ['credits', 'parts', 'solarBank', 'lastTick', 'createdAt', 'nextId', 'mailAt', 'sessions', 'playMs', 'craters', 'nextNeedPlayMs'] as const) {
+  for (const n of ['credits', 'parts', 'solarBank', 'lastTick', 'createdAt', 'nextId', 'mailAt', 'sessions', 'playMs', 'craters', 'nextNeedPlayMs', 'nextIncidentPlayMs'] as const) {
     if (typeof merged[n] !== 'number' || !Number.isFinite(merged[n])) merged[n] = fresh[n];
   }
   // A clock that jumped backwards should never take anything away.

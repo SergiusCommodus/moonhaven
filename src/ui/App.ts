@@ -18,6 +18,7 @@ import { openSettings } from './settings';
 import { Sheet } from './sheet';
 import { tickTimers } from './timers';
 import { crewPanel, fixNeed, NeedBubbles } from './crewui';
+import { LiveLayer } from './live';
 import { moduleExtras } from './modextras';
 import { fillableOnBoards, ordersPanel, rocketWindowBlock, type BoardTab } from './boards';
 
@@ -61,6 +62,7 @@ export class UI {
   private barBtns: Record<string, HTMLElement> = {};
   private hints: Hints;
   private needs!: NeedBubbles;
+  private live!: LiveLayer;
   /** Photo mode hides the interface. */
   photoMode = false;
   private movingId: string | null = null;
@@ -84,6 +86,7 @@ export class UI {
     });
     this.hints = new Hints(this);
     this.needs = new NeedBubbles(this);
+    this.live = new LiveLayer(this);
     document.addEventListener('pointerdown', () => unlockAudio(), { once: true });
     // Tiny press feedback on every button.
     root.addEventListener('pointerdown', (e) => {
@@ -210,6 +213,7 @@ export class UI {
     const fill = fillableOnBoards(s, t);
     this.setBadge('orders', fill > 0 ? String(fill) : '');
     this.sheet.refresh();
+    this.live.update();
     tickTimers(this.root, t);
     this.maybeLevelUp();
   }
@@ -227,6 +231,13 @@ export class UI {
   frame() {
     this.hints.update();
     this.needs.update();
+  }
+
+  /** A gentle mishap just started. */
+  incidentStarted() {
+    sfx.pop();
+    buzz(14);
+    this.refresh();
   }
 
   get anyModalOpen() {

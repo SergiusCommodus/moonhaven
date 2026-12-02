@@ -333,3 +333,82 @@
     scale: 0.6;
   }
 }
+
+/* ---------- Gentle mishaps ---------- */
+.live-card {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 66px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(440px, calc(100% - 24px));
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.3);
+  transform: translateX(-50%);
+  animation: live-in 0.45s var(--spring);
+  pointer-events: auto;
+}
+.live-card[hidden] {
+  display: none;
+}
+.live-card .muted {
+  color: #6b5d7a;
+}
+.live-card.nudge {
+  animation: bump 0.3s var(--spring);
+}
+.modal-open .live-card {
+  display: none;
+}
+.live-ic {
+  font-size: 30px;
+  line-height: 1;
+}
+.live-fix {
+  flex: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.live-pips {
+  display: flex;
+  gap: 3px;
+}
+.live-pips i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.35);
+}
+.live-pips i.on {
+  background: #fff;
+}
+@keyframes live-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -16px);
+  }
+}
+.colony-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.log-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--card);
+}
+.log-ic {
+  font-size: 18px;
+}

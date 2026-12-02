@@ -8,6 +8,7 @@ import { GIVERS, LETTERS } from '../config/earth';
 import { CREW, SKILL_MODULES, type Job } from '../config/crew';
 import { advanceBoards, countBoardOrder, openRocketWindow } from './boards';
 import { autoAssign, welcomeArrivals } from './crew';
+import { incidentPace, settleIncident } from './incidents';
 import { byLevel, buildPrice, milestoneMult, moodBonus, upgradePrice, widthMult } from './economy';
 import { emptyPlots, levelForXp, makeModule, xpForLevel, type Cargo, type GameState, type ModuleState, type OrderItem, type OrderState } from './state';
 
@@ -198,6 +199,9 @@ export function advance(state: GameState, now: number): AdvanceResult {
   ensureOrders(state, now);
   stamps.push(...advanceBoards(state, now));
   welcomeArrivals(state);
+  // A mishap that sorted itself out ends here. New ones never start in advance().
+  const settled = settleIncident(state, now);
+  if (settled) stamps.push(...settled.stamps);
   return { stamps, finished };
 }
 
@@ -874,6 +878,6 @@ export function crewBonus(state: GameState, m: ModuleState): number {
 }
 
 /** A gentle incident can slow one module down for a while (1 = normal). */
-export function incidentMult(_state: GameState, _m: ModuleState): number {
-  return 1;
+export function incidentMult(state: GameState, m: ModuleState): number {
+  return incidentPace(state, m);
 }

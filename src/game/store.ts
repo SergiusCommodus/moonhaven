@@ -54,9 +54,23 @@ export class Store {
   /** Let time pass. Called about once a second. */
   private lastTickAt = 0;
 
+  /** Visible play time in this session (ms). */
+  sessionPlayMs = 0;
+
+  /** Coming back after a long break counts as a new session. */
+  newSession() {
+    this.state.sessions = (this.state.sessions || 0) + 1;
+    this.sessionPlayMs = 0;
+    this.save();
+  }
+
   tick(visible = true) {
     const t = now();
-    if (visible && this.lastTickAt) this.state.playMs += Math.max(0, Math.min(5000, t - this.lastTickAt));
+    if (visible && this.lastTickAt) {
+      const dt = Math.max(0, Math.min(5000, t - this.lastTickAt));
+      this.state.playMs += dt;
+      this.sessionPlayMs += dt;
+    }
     this.lastTickAt = t;
     const r = advance(this.state, t);
     if (r.finished.length || r.stamps.length) {

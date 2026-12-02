@@ -8,6 +8,7 @@ import { analytics } from './services/analytics';
 import * as R from './core/rules';
 import { Store } from './game/store';
 import { maybeNeed } from './core/crew';
+import { maybeIncident } from './core/incidents';
 import { getGfxChoice, supportsWebGL2 } from './render/quality';
 import type { WorldDriver, WorldHandlers } from './render/view';
 import { feed } from './services/launches';
@@ -168,6 +169,11 @@ async function start() {
     store.tick(!document.hidden);
     // Small crew needs only appear while the game is open and visible.
     if (!document.hidden && maybeNeed(store.state, now())) store.save();
+    // Gentle mishaps too: only while open and visible, never in the first session.
+    if (!document.hidden && !ui.anyModalOpen && maybeIncident(store.state, now(), store.sessionPlayMs)) {
+      store.save();
+      ui.incidentStarted();
+    }
     watchLandings();
   }, 1000);
 
@@ -182,6 +188,7 @@ async function start() {
       resyncClock();
       const away = hiddenAt ? now() - hiddenAt : 0;
       if (away > 60_000) analytics.track('offline_return', { awayMs: away });
+      if (away > 30 * 60_000) store.newSession();
       store.tick();
       if (!ui.anyModalOpen) maybeWelcomeBack(ui, away, 0);
     }

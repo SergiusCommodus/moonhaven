@@ -8,6 +8,7 @@ import * as R from '../core/rules';
 import type { CrewState, ModuleState } from '../core/state';
 import { buzz, h, icon } from './dom';
 import type { UI } from './App';
+import { colonyLog } from './live';
 
 function first(id: string) {
   return (CREW.find((c) => c.id === id)?.name ?? id).split(' ')[0];
@@ -98,6 +99,7 @@ export function crewPanel(ui: UI, focus?: string): Node {
   const next = CREW.find((p) => !s.crew.some((c) => c.id === p.id));
   if (next) list.append(h('p', { class: 'muted small center' }, `${next.name.split(' ')[0]} (${SKILL_LABEL[next.skill]}) arrives at colony level ${next.arrives}.`));
   list.append(h('p', { class: 'muted small center' }, 'Cheer only ever helps: up to 10% extra. A tired crew member just works at the normal pace.'));
+  list.append(ui.label('Colony log'), colonyLog(ui));
   return list;
 }
 

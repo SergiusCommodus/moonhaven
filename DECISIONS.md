@@ -88,3 +88,5 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **Moving is free**, any time a module is not under construction. A wide module needs all its tiles free.
 - **Crew arrive with colony levels** (3 founders, then one every 2 levels up to 10). Auto assign puts skill matches first, then helps where output matters most (solar, greenhouse, galley, habitat).
 - **Needs only appear while the game is open**, never in the first 4 minutes of a new colony, at most 2 at a time, about every 8 minutes of play. Tapping the bubble or the crew member fixes it.
+- **Mishaps follow the needs pattern.** They start only from the open game's one-second tick (never from advance()), only from the second session on (coming back after 30+ minutes away also counts as a new session), at least 3 minutes into a session, about every 14 minutes of play, one at a time.
+- **Ignoring a mishap is fine.** Each sorts itself out after 6 to 12 minutes (even while the game is closed) and still gives cheer, just less (4 instead of 8). Only dusty panels touch output: that one Solar Farm runs at 85% until swept. Nothing else slows down.

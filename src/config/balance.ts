@@ -277,6 +277,15 @@ export const BALANCE = {
   },
 
   /** New Crater: start fresh in a new crater with a permanent bonus. */
+  incidents: {
+    /** Minutes of play into a session before the first one, and between them. */
+    firstAfterMinutes: 3,
+    everyMinutes: 14,
+    /** Cheer for everyone when one ends. More if you helped. */
+    moodHelped: 8,
+    moodWaited: 4,
+    xpHelped: 6,
+  },
   prestige: {
     unlockLevel: 15,
     /** Extra output for every crater founded. They add up. */
