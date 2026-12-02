@@ -412,3 +412,120 @@
 .log-ic {
   font-size: 18px;
 }
+
+/* ---------- Moon Life button ---------- */
+.hub-btn {
+  position: relative;
+}
+.hub-btn .badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+
+/* ---------- Rover ---------- */
+.rover-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.rover-trip.back {
+  border-color: var(--gold);
+}
+.rover-log {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f6eedb;
+  color: var(--ink);
+  font: 13px/1.35 'Courier New', ui-monospace, monospace;
+}
+.rover-line {
+  display: flex;
+  gap: 8px;
+}
+.rover-time {
+  flex: none;
+  color: #8a6d3b;
+  font-weight: 700;
+}
+.rover-line.type > span:last-child {
+  animation: typewriter 1.6s steps(32, end) both;
+}
+@keyframes typewriter {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+.rover-trip .crew-face {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.rover-finds {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+.good-text {
+  color: var(--teal);
+  font-weight: 800;
+}
+.pick-row {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.pick {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 2px solid transparent;
+  background: var(--card);
+  color: var(--cream);
+}
+.pick.sel {
+  border-color: var(--teal);
+}
+.pick .crew-face {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+.pick-star {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-size: 12px;
+}
+.card.route {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.card.route.sel {
+  border-color: var(--teal);
+  background: radial-gradient(circle at 10% 50%, rgba(31, 184, 160, 0.2), transparent 60%), var(--card);
+}
+.card.route.locked {
+  opacity: 0.5;
+}
+.rover-plan {
+  border-style: dashed;
+}

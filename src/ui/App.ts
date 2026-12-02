@@ -19,6 +19,7 @@ import { Sheet } from './sheet';
 import { tickTimers } from './timers';
 import { crewPanel, fixNeed, NeedBubbles } from './crewui';
 import { LiveLayer } from './live';
+import { hubNote, openHub } from './hub';
 import { moduleExtras } from './modextras';
 import { fillableOnBoards, ordersPanel, rocketWindowBlock, type BoardTab } from './boards';
 
@@ -53,6 +54,8 @@ export class UI {
   private partsN!: Counter;
   private boostChip!: HTMLElement;
   private mailBtn!: HTMLButtonElement;
+  private hubBtn!: HTMLButtonElement;
+  private hubNote!: HTMLElement;
   private levelBtn!: HTMLButtonElement;
   private levelNum!: HTMLElement;
   private levelRing!: SVGCircleElement;
@@ -125,6 +128,8 @@ export class UI {
     svg.append(bg, this.levelRing);
     this.levelBtn = h('button', { class: 'level-btn', 'aria-label': 'Colony level', 'data-hint': 'level', onclick: () => this.openColony() }) as HTMLButtonElement;
     this.levelBtn.append(svg, this.levelNum);
+    this.hubNote = h('span', { class: 'badge', hidden: true });
+    this.hubBtn = h('button', { class: 'round-btn hub-btn', 'aria-label': 'Moon Life: goals, rover and gifts', 'data-hint': 'hub', onclick: () => openHub(this) }, icon('target'), this.hubNote) as HTMLButtonElement;
     this.mailBtn = h('button', { class: 'round-btn mail-btn', hidden: true, 'aria-label': 'Mail from Earth', onclick: () => this.openMail() }, icon('mail')) as HTMLButtonElement;
 
     this.hud = h(
@@ -134,6 +139,7 @@ export class UI {
       h('div', { class: 'hud-right' },
         this.mailBtn,
         this.levelBtn,
+        this.hubBtn,
         h('button', { class: 'round-btn', 'aria-label': 'Take a postcard', onclick: () => this.postcard() }, icon('postcard')),
         h('button', { class: 'round-btn', 'aria-label': 'Settings', onclick: () => openSettings(this) }, icon('settings')),
       ),
@@ -212,6 +218,9 @@ export class UI {
     this.setBadge('rocket', s.rocket.status === 'landed' || landedPods > 0 ? '!' : '');
     const fill = fillableOnBoards(s, t);
     this.setBadge('orders', fill > 0 ? String(fill) : '');
+    const hn = hubNote(this);
+    this.hubNote.hidden = !hn;
+    if (this.hubNote.textContent !== String(hn)) this.hubNote.textContent = String(hn);
     this.sheet.refresh();
     this.live.update();
     tickTimers(this.root, t);
@@ -1231,7 +1240,7 @@ export class UI {
       h('div', { class: 'envelope' }, icon('mail', 'ic')),
       h('div', { class: 'paper' },
         h('div', { class: 'paper-stamp' }, icon('heart', 'ic')),
-        h('p', { class: 'paper-hi' }, 'Dear Moonhaven,'),
+        h('p', { class: 'paper-hi' }, `Dear ${this.store.state.colonyName || 'Moonhaven'},`),
         h('p', { class: 'paper-text' }, l.text),
         h('p', { class: 'paper-from' }, `— ${l.from}, ${l.place}`),
       ),
@@ -1244,6 +1253,20 @@ export class UI {
           close();
         },
       }, 'Thank you!')),
+    ]);
+  }
+
+  /** A letter home from a crew member on a rover trip. */
+  showLetter(from: string, text: string) {
+    sfx.mail();
+    openModal(this, 'letter', `A letter from ${from}`, (close) => [
+      h('div', { class: 'envelope' }, icon('mail', 'ic')),
+      h('div', { class: 'paper' },
+        h('div', { class: 'paper-stamp' }, icon('rover', 'ic')),
+        h('p', { class: 'paper-text' }, text),
+        h('p', { class: 'muted tiny' }, 'Written on the rover, posted from the Moon.'),
+      ),
+      h('div', { class: 'btn-row center' }, h('button', { class: 'btn btn-primary btn-wide', onclick: () => close() }, 'Lovely')),
     ]);
   }
 
