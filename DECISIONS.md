@@ -102,3 +102,12 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **The colony is named on the loading screen**, so the wait for 3D becomes the first choice. Returning players skip it; older saves keep the name "Moonhaven".
 - **Swipe to harvest is a strip under each ripe greenhouse** rather than a swipe on the 3D view, because dragging the view already moves the camera. A tap on the strip also harvests.
 - **First order before first build.** The first minute is plant, harvest, deliver; building the Solar Farm is the fifth step and the "first unlock".
+
+## Stretch: "Colony" cross-section camera (plan only, not built)
+Not built this run; time went to M1 to M10. Plan:
+1. A "Peek inside" button in each module panel (and a Colony view toggle in photo mode).
+2. The camera eases to a low side view of that module (orbit rig target = module center, pitch about 8 degrees, distance about 2.2 tiles) over 0.6 seconds.
+3. The module's outer shell gets a clipping plane (`material.clippingPlanes`, renderer.localClippingEnabled = true) that cuts it in half facing the camera, so the inside shows. Only that one module's materials get the plane, so the rest of the base is untouched and cheap.
+4. Simple interiors per kind, built from the existing low-poly kit: Habitat bunks and a radio; Greenhouse planter rows with the real crops; Solar battery racks; Galley stove and a counter. Crew assigned there walk inside (reuse the walker code with a small local nav box).
+5. Tap anywhere or the back button eases the camera back and removes the clip plane.
+6. Phones: interiors only load on first peek (lazy import), and it falls back to the panel picture on Classic 2D.

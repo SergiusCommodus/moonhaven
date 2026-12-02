@@ -1,5 +1,77 @@
 # Progress
 
+## FINISH REPORT: LONG-PLAY RUN (December 2, 2026)
+
+**1. Live demo:** https://sergiuscommodus.github.io/moonhaven/
+
+**2. Milestones (all 10 done, plus the stretch as a written plan)**
+- M1 Economy config, 7 day simulation, steady clock, analytics stub: [8c0baac](https://github.com/SergiusCommodus/moonhaven/commit/8c0baac)
+- M2 Three order boards and collector stamps: [0116add](https://github.com/SergiusCommodus/moonhaven/commit/0116add)
+- M3 Merge, three tiers, free move, schema 3 and M4 Crew skills, mood bonus, needs, auto assign: [3e3344f](https://github.com/SergiusCommodus/moonhaven/commit/3e3344f)
+- M5 Gentle mishaps and colony log, schema 4: [0940930](https://github.com/SergiusCommodus/moonhaven/commit/0940930)
+- M6 Rover expeditions: [afb45b9](https://github.com/SergiusCommodus/moonhaven/commit/afb45b9)
+- M7 Daily goals, Care Packages, Moon Man: [756c678](https://github.com/SergiusCommodus/moonhaven/commit/756c678)
+- M8 Holiday events and New Crater: [f685c21](https://github.com/SergiusCommodus/moonhaven/commit/f685c21)
+- M9 Photo mode, friends layer, Supabase SQL (not applied): [66855d3](https://github.com/SergiusCommodus/moonhaven/commit/66855d3)
+- M10 First 60 seconds: [d04fe14](https://github.com/SergiusCommodus/moonhaven/commit/d04fe14)
+- Stretch (Colony cross-section camera): not built, plan written in DECISIONS.md. Time went to the 10 milestones.
+
+**3. Tests:** 18 before, 80 after, all passing: yes. They cover economy math, offline earnings, save migration (to schema 4), merging, all three boards, mishaps never in the first session and never while closed, Care Package contents always shown and given exactly, prestige carry-over, rovers, daily goals, the Moon Man, events, the friends layer and the first minute. Production build passes.
+
+**4. 7 day simulation (`npm run simulate`, 4 visits and 39 minutes of play a day)**
+
+| Day | Level | Coins/h | Buys | Longest wait |
+| --- | --- | --- | --- | --- |
+| 1 | 5 | 121 | 16 | 15 min |
+| 2 | 7 | 302 | 9 | 15 min |
+| 3 | 8 | 444 | 8 | 15 min |
+| 4 | 9 | 514 | 6 | 15 min |
+| 5 | 10 | 603 | 7 | 15 min |
+| 6 | 11 | 813 | 5 | 16 min |
+| 7 | 12 | 967 | 4 | 18 min |
+
+No wait over 20 minutes in days 1 to 3. Day 7 still has 11 things to buy, New Crater 3 levels away, 28 stamps.
+
+**5. Decisions (full list in DECISIONS.md)**
+- Cost formula base × rate^owned; 1.07 was too cheap for Solar and Greenhouse, so they use 2.3 and 2.4.
+- Levels go to 9 in three tiers; milestones count total levels of a kind (10, 25, 50).
+- Mood only helps: 0 to 10% bonus, never slower.
+- Idle cap 10 hours; steady clock; a huge gap counts as at most 30 days.
+- Rocket Window is a new "loading" rocket state; slots pay when it leaves, partial loads pay.
+- Grand Shipment weeks start Monday UTC, from colony level 3.
+- Merging and moving are free.
+- Mishaps and needs only start from the open game's tick, never in the first session; ignoring one is fine.
+- Rover finds and every reward are fixed before you commit and shown on screen. Nothing is random at opening.
+- One "Moon Life" hub (target button) for Goals, Rover, Gifts, Event and Friends.
+- Events are data rows in local dates; New Crater keeps the whole crew.
+- No free text between players; points are set on the server and capped at 600 an hour.
+- The colony is named on the loading screen; swipe to harvest is a strip, not a 3D swipe; first order before first build.
+
+**6. 3D run coordination:** the 3D visual run was already merged and finished, so nothing was waiting on it. This run touched `src/render3d/World3D.ts` only in M1 to M4 (upgrade timer formula, loading rocket on the pad, wide modules, tier trim, hiding crew who are away). M5 to M10 add DOM layers on top and do not change the 3D files.
+
+**7. 3-minute phone test**
+1. Open the live link in a private tab (a new player). Tap the rocket on the loading screen: it hops.
+2. Keep or change the colony name (try the dice), tap Start.
+3. Follow "First steps": tap the greenhouse, Plant. Wait 20 seconds.
+4. Swipe the green "Swipe to harvest" strip under the greenhouse.
+5. Tap Orders, fill the first order. Tap Build, pick Solar Farm, tap a glowing spot. Watch "First unlock: Solar power!".
+6. Tap the target button (top right): check Goals (3 goals, one free swap), Rover (send someone on the 24 minute trip and read the log), Gifts, Event (Starlight Holiday, with snow on screen) and Friends (crew board, visit June).
+7. Tap the camera button: pick Night Drive, Snap, save the postcard.
+8. Tap the level badge: see New Crater (locked until level 15) and the Collection Book.
+9. Close the tab, reopen after 30+ minutes: you may see a mishap card or the Moon Man; tap them.
+
+**8. Risks and bugs found**
+- Friends, the crew board and postcards run on local sample data and say so. Nothing is sent anywhere.
+- The Supabase SQL has never been run, so it may still have typos; review and test it on a local database first.
+- Analytics only keeps the last 200 events on the device.
+- The Starlight Holiday is live now, so everyone sees snow in December; it ends January 4, 2027.
+- Classic 2D draws a wide module on its left tile only.
+- The 3D bundle is 730 kB (192 kB zipped); the first load on slow phones still takes a few seconds (the name box covers that wait for new players).
+- Day 7 waits reach 18 minutes of play; fine for an idle game, but worth watching in real data.
+- Fixed this run: wrong colony name on the level-up card; mishap card not catching taps; typewriter lines being cut off.
+
+**What to do next:** play the 3-minute phone test today, and review the Supabase SQL (supabase/README.md checklist) before you create any Supabase project.
+
 ## LONG-PLAY RUN (December 2, 2026)
 
 ### What I found at the start
