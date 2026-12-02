@@ -1,5 +1,23 @@
-# Progress
+﻿# Progress
 
+## 24-HOUR POLISH REPORT (December 2, 2026)
+
+**Live:** https://sergiuscommodus.github.io/moonhaven/
+
+**What is new**
+- **Detailed art:** bigger buildings with windows, lights, steam and sparks. Crops look different as they grow. A plaza instead of a grid. Shooting stars, a ringed planet, a rover, a flag and lamps.
+- **Crisp animations:** springy panels you can swipe down to close. Pressable retro buttons. Cards that rise in one after another. Coins and crops fly up to the counters. Numbers count up. Confetti, dust, leaves and sparkles on the base. Crew hop and wave when tapped.
+- **More fun:** colony levels with XP, gifts and unlocks. Earth Orders (3 at a time, never expire, free swap). Letters from Earth with small gifts. 5 new stamps (20 in total).
+- **Simple UI:** top bar shows credits, parts, your level ring, a camera and settings. Bottom bar: Build, Rocket, Orders, Pantry, Crew. Tap the level ring for the Colony page and the Collection Book.
+- **App ready:** a home-screen icon drawn in code, an app manifest, offline play, a Settings card (sound, music, buzz, help, privacy, new colony), a privacy page, and soft background music made in code. See APP_STORE.md for the last App Store steps.
+
+**Checked**
+- 18 automated tests pass. The build is clean.
+- Played on phone size (375 and 390 wide) and laptop size (1280x800): plant, harvest, fill an order, level up, read mail, build, settings. No new console errors.
+
+**Not checked**
+- Not tested on a real iPhone. I could not hear the music. While you were away the preview pane was hidden, so I checked screens by reading the page instead of looking at screenshots.
+- The App Store wrapper needs your Apple account ($99 a year) and a Mac. It is not approved, so it was not started.
 ## MORNING REPORT
 
 **1. Live demo:** https://sergiuscommodus.github.io/moonhaven/
@@ -21,7 +39,7 @@ Code: https://github.com/SergiusCommodus/moonhaven
 **3. Two-minute phone test**
 1. Open the live link in Safari on your iPhone.
 2. Tap the glass greenhouse, then tap **Plant Potatoes**.
-3. Tap **Build**, tap the **20¢** button by Solar Farm, then tap a glowing tile.
+3. Tap **Build**, tap the **20Â¢** button by Solar Farm, then tap a glowing tile.
 4. After about 1 minute a potato bubble appears. Tap the greenhouse to harvest.
 5. Tap **Rocket**, then **Liftoff!**. Hold **HOLD** to keep the needle in the green.
 6. About 45 seconds later the rocket lands. Tap it to unload.
@@ -80,7 +98,7 @@ Code: https://github.com/SergiusCommodus/moonhaven
 
 ## M8 Check (done)
 Played a brand-new colony start to finish on the production build at phone size:
-plant → build Solar Farm → harvest → Liftoff / Auto Launch → unload → upgrade → crew chat and snack → pantry → 12 hours away → welcome back → Galley → Collection Book. No console errors.
+plant â†’ build Solar Farm â†’ harvest â†’ Liftoff / Auto Launch â†’ unload â†’ upgrade â†’ crew chat and snack â†’ pantry â†’ 12 hours away â†’ welcome back â†’ Galley â†’ Collection Book. No console errors.
 
 Bugs found and fixed:
 - Taps did not reach the base (an invisible layer was catching them).

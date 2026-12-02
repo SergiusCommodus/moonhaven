@@ -41,3 +41,12 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 ## Test helpers
 - Hidden test panel: tap Earth 5 times quickly, or add `?test` to the link. It can fire a real launch, skip time ahead, add credits, or start a new colony.
 - Skipping time is saved in the browser so it survives a reload. "New colony" resets it.
+
+## Polish pass (December 2026)
+- **Colony levels**: everything earns a little XP. Each level gives 40+ credits and parts, and unlocks something new. Lettuce comes at level 2, Strawberries at 4, Pumpkins at 6, and the Galley at 3. Nothing is ever taken away.
+- **Earth Orders**: there are 3 orders at a time, and they never expire. Swapping one is free; a new one arrives in 6 minutes. Orders pay about 1.6x the selling price, often with parts. The first order is always 2 potatoes.
+- **Mail from Earth**: the first letter comes after 2 minutes, then one every 6 hours. Each has a kind note and a small gift.
+- **Music** is on by default and can be switched off. It is a slow 4-chord loop with twinkles, made in code. It pauses when the app is hidden.
+- **Buzz**: tiny vibrations on Android phones; it can be turned off. iPhones ignore web vibration.
+- **No background blur** behind popups (it is slow on phones).
+- **Privacy**: no accounts, no tracking. Everything stays on the device.
