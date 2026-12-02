@@ -860,14 +860,14 @@ export class World3D implements WorldView {
       this.rig.shake(0.08);
       this.roverGoal = BY_PAD.clone();
     }
-    if (this.rocketStatus === 'landed' && r.status === 'home' && !this.show) {
+    if ((this.rocketStatus === 'landed' || this.rocketStatus === 'loading') && r.status === 'home' && !this.show) {
       // Unloaded somewhere else (e.g. a test button): start the trip home too.
       this.launchHome();
     }
     this.rocketStatus = r.status;
     let armTarget = -0.55;
     let lightPower = 0;
-    if (r.status === 'landed') {
+    if (r.status === 'landed' || r.status === 'loading') {
       R.root.visible = true;
       R.root.position.copy(pad).setY(0.1);
       R.root.rotation.set(0, 0, 0);
@@ -877,7 +877,7 @@ export class World3D implements WorldView {
       M.setFlame(R, 0, this.time);
       for (const b of R.boosters) b.visible = true;
       armTarget = 0.05;
-      this.crateBubble(true, pad);
+      this.crateBubble(r.status === 'landed', pad);
     } else if (r.status === 'flying') {
       this.crateBubble(false, pad);
       R.root.visible = true;

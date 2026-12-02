@@ -17,6 +17,7 @@ import { openPostcard } from './postcard';
 import { openSettings } from './settings';
 import { Sheet } from './sheet';
 import { tickTimers } from './timers';
+import { fillableOnBoards, ordersPanel, rocketWindowBlock, type BoardTab } from './boards';
 
 const MODULE_BLURB: Record<ModuleKind, string> = {
   habitat: 'Home sweet dome. Your crew rest here and get their cheer back.',
@@ -25,7 +26,7 @@ const MODULE_BLURB: Record<ModuleKind, string> = {
   galley: 'A little diner. Turns crops into meals that cheer up the whole crew.',
 };
 
-const ITEM_ICON: Record<CropId | RecipeId, IconName> = {
+export const ITEM_ICON: Record<CropId | RecipeId, IconName> = {
   potato: 'potato',
   lettuce: 'lettuce',
   strawberry: 'strawberry',
@@ -199,7 +200,7 @@ export class UI {
     R.syncRocket(s, t);
     const landedPods = s.pods.filter((p) => t >= p.arrivesAt).length;
     this.setBadge('rocket', s.rocket.status === 'landed' || landedPods > 0 ? '!' : '');
-    const fill = R.fillableOrders(s, t);
+    const fill = fillableOnBoards(s, t);
     this.setBadge('orders', fill > 0 ? String(fill) : '');
     this.sheet.refresh();
     tickTimers(this.root, t);
@@ -298,7 +299,7 @@ export class UI {
     flyTo(this.root, { x: from.left + from.width / 2, y: from.top + from.height / 2 }, this.pantryBtn, 'potato', n);
   }
 
-  private centerOf(el: Element | null) {
+  centerOf(el: Element | null) {
     if (!el) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
     const r = el.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -369,8 +370,12 @@ export class UI {
       if (r.ok) {
         this.floatText(pads.x, pads.y - 20, `+${r.value!.credits} credits  +${r.value!.parts} parts`, '#F6D27A');
         this.reward(pads, r.value!.credits, r.value!.parts);
-        this.world.launchHome();
         did = true;
+        // The rocket stays on the pad with cargo slots open until it departs.
+        setTimeout(() => {
+          if (!this.anyModalOpen) this.openRocket();
+          this.toast('Cargo slots are open. Load what you can before it leaves.', 'good', 'rocket');
+        }, 700);
       }
     }
     if (did) return;
@@ -490,7 +495,7 @@ export class UI {
 
   // ---------- Small building blocks ----------
 
-  private cost(c: { credits?: number; parts?: number; ms?: number }, check = true): HTMLElement {
+  cost(c: { credits?: number; parts?: number; ms?: number }, check = true): HTMLElement {
     const s = this.store.state;
     const row = h('span', { class: 'costs' });
     if (c.credits) row.append(h('span', { class: `cost${check && s.credits < c.credits ? ' short' : ''}` }, icon('credits', 'ic sm'), formatNum(c.credits)));
@@ -499,7 +504,7 @@ export class UI {
     return row;
   }
 
-  private rewardChips(c: { credits?: number; parts?: number; xp?: number }): HTMLElement {
+  rewardChips(c: { credits?: number; parts?: number; xp?: number }): HTMLElement {
     const row = h('span', { class: 'costs reward' });
     if (c.credits) row.append(h('span', { class: 'cost' }, icon('credits', 'ic sm'), formatNum(c.credits)));
     if (c.parts) row.append(h('span', { class: 'cost' }, icon('parts', 'ic sm'), String(c.parts)));
@@ -507,11 +512,11 @@ export class UI {
     return row;
   }
 
-  private hero(img: string, title: string, sub: Node | string, extra?: Node): HTMLElement {
+  hero(img: string, title: string, sub: Node | string, extra?: Node): HTMLElement {
     return h('div', { class: 'hero' }, h('img', { class: 'hero-img', src: img, alt: '' }), h('div', { class: 'hero-text' }, h('b', { class: 'hero-title' }, title), h('div', { class: 'muted small' }, sub), extra ?? null));
   }
 
-  private label(text: string) {
+  label(text: string) {
     return h('div', { class: 'section-label' }, text);
   }
 
@@ -891,6 +896,8 @@ export class UI {
           h('div', { class: 'meter big' }, h('i', { 'data-from': r.launchedAt, 'data-to': r.arrivesAt })),
           h('p', { class: 'muted small' }, 'Close the game if you like. It lands on its own.'),
         );
+      } else if (r.status === 'loading') {
+        box.append(rocketWindowBlock(this));
       } else {
         const c = R.rocketCargo(s);
         box.append(
@@ -940,18 +947,17 @@ export class UI {
 
   // ---------- Orders ----------
 
-  openOrders() {
-    this.sheet.open('orders', 'Earth Orders', () => {
-      const s = this.store.state;
-      const t = now();
-      const list = h('div', { class: 'cards' });
-      for (const o of s.orders) list.append(this.orderCard(o, t));
-      return h('div', { class: 'panel' }, h('p', { class: 'muted small' }, 'Folks on Earth would love some Moon-grown goodies. Orders never run out of time.'), list);
-    }, { icon: 'orders' });
+  boardTab: BoardTab = 'supply';
+  /** When the player last sent a rocket home by hand (to skip the automatic note). */
+  departedAt = 0;
+
+  openOrders(tab?: BoardTab) {
+    if (tab) this.boardTab = tab;
+    this.sheet.open('orders', 'Orders', () => ordersPanel(this), { icon: 'orders' });
     this.refresh();
   }
 
-  private orderCard(o: OrderState, t: number): Node {
+  orderCard(o: OrderState, t: number): Node {
     const s = this.store.state;
     const g = GIVERS[o.giver % GIVERS.length];
     const color = GIVER_COLORS[o.giver % GIVER_COLORS.length];
@@ -1147,7 +1153,7 @@ export class UI {
       for (const st of STAMPS) {
         const got = s.stamps.includes(st.id);
         grid.append(
-          h('div', { class: `stamp${got ? ' got' : ''}`, title: st.hint },
+          h('div', { class: `stamp${got ? ' got' : ''}${st.rare ? ' rare' : ''}`, title: st.hint },
             h('span', { class: 'stamp-icon' }, got ? st.icon : '?'),
             h('b', {}, got ? st.title : '???'),
             h('span', { class: 'muted tiny' }, st.hint),

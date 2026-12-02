@@ -233,6 +233,32 @@ export const BALANCE = {
     stampEvery: 5,
   },
 
+  /** Rocket Window: each rocket visit opens cargo slots until it departs. Partial loads still pay. */
+  rocketWindow: {
+    slotsMin: 4,
+    slotsMax: 6,
+    /** The rocket waits on the pad this long, or until you launch it. */
+    openSeconds: 45 * MIN,
+    /** Slots pay this much more than selling in the pantry. */
+    rewardMultiplier: 1.5,
+    /** A full load adds this share on top, plus parts. */
+    fullBonus: 0.25,
+    fullParts: 3,
+    /** Spare parts Earth sends back for each loaded slot. */
+    partsPerSlot: 1,
+  },
+
+  /** Grand Shipment: one big row of crates a week, ending in a Care Package and a rare stamp. */
+  grand: {
+    cratesMin: 8,
+    cratesMax: 12,
+    /** It stays open this many days (a new one starts every 7). */
+    openDays: 6,
+    rewardMultiplier: 1.7,
+    /** Colony level needed before the first one shows up. */
+    unlockLevel: 3,
+  },
+
   /** Mail from Earth: a little letter with a gift, a few times a day. */
   mail: {
     firstSeconds: 2 * MIN,

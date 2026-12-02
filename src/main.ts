@@ -1,5 +1,6 @@
 import '@fontsource/righteous';
 import './ui/styles.css';
+import './ui/longplay.css';
 import { sfx, startMusic, wantAmbience } from './audio/sound';
 import { BALANCE } from './config/balance';
 import { checkClock, now, resyncClock } from './core/clock';
@@ -144,6 +145,7 @@ async function start() {
       sfx.land();
       ui.toast('Rocket landed! Tap it to unload.', 'good');
     }
+    if (lastRocket === 'loading' && s.rocket.status === 'home' && Date.now() - ui.departedAt > 4000) ui.toast('The rocket headed home. Loaded slots were paid.', 'good', 'rocket');
     lastRocket = s.rocket.status;
     const nowLanded = new Set(s.pods.filter((p) => t >= p.arrivesAt).map((p) => p.id));
     for (const id of nowLanded) {

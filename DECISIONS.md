@@ -81,3 +81,6 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **First potatoes grow in 20 seconds** (was 60), so the first harvest fits inside the first minute.
 - **New Crater opens at colony level 15.** The simulation reaches level 11 on day 7, so New Crater lands in week two.
 - **Analytics is a local stub** (src/services/analytics.ts): typed events, the last 200 kept on the device, logged to the console only while developing. Swap setSink for a real service later.
+- **Rocket Window = a new `loading` rocket state.** Unloading no longer sends the rocket straight home; it waits on the pad with cargo slots for 45 minutes or until you tap Launch now. You cannot order the next rocket while one is loading, but Launch now is always one tap. Slots pay when the rocket leaves (1.5x selling price plus 1 part each), so a partial load always pays.
+- **Grand Shipment weeks start Monday 00:00 UTC** and stay open 6 days. Each crate pays when shipped, so missing the end loses nothing already shipped. It starts at colony level 3 so new players are not overwhelmed.
+- **Collector stamps every 5 orders** on any board (12 in the series), plus 8 rare Grand Shipment stamps with a gold edge.

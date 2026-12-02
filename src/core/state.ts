@@ -1,5 +1,6 @@
 import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
 import { CREW } from '../config/crew';
+import type { CarePackage } from './extras';
 
 /** Save schema version. 3 = wide modules, crew skills, boards, expeditions (December 2026). */
 export const SAVE_VERSION = 3;
@@ -42,7 +43,31 @@ export interface CrewState {
   lastHiAt: number;
 }
 
-export type RocketStatus = 'home' | 'flying' | 'landed';
+/** home = nothing on the pad; flying = on the way; landed = cargo to unload; loading = cargo slots open until it departs. */
+export type RocketStatus = 'home' | 'flying' | 'landed' | 'loading';
+
+/** One cargo slot on the Rocket Window or one crate in the Grand Shipment. */
+export interface CargoSlot {
+  item: OrderItem;
+  done: boolean;
+  credits: number;
+}
+
+export interface RocketWindowState {
+  openedAt: number;
+  departsAt: number;
+  slots: CargoSlot[];
+}
+
+export interface GrandShipmentState {
+  /** Week number since the game's first Monday. */
+  week: number;
+  startsAt: number;
+  endsAt: number;
+  crates: CargoSlot[];
+  /** All crates shipped and the Care Package sent. */
+  done: boolean;
+}
 
 export interface RocketState {
   status: RocketStatus;
@@ -104,6 +129,12 @@ export interface Stats {
   creditsEarned: number;
   ordersFilled: number;
   mailRead: number;
+  /** Orders filled on every board together (Supply Desk, Rocket Window, Grand Shipment). */
+  boardOrders: number;
+  rocketSlotsLoaded: number;
+  cratesShipped: number;
+  grandShipments: number;
+  carePackagesOpened: number;
 }
 
 export interface GameState {
@@ -142,6 +173,12 @@ export interface GameState {
   orders: OrderState[];
   /** When the next letter from Earth arrives. */
   mailAt: number;
+  rocketWindow: RocketWindowState | null;
+  grand: GrandShipmentState | null;
+  /** Earned gifts waiting to be opened. Contents are fixed and shown before opening. */
+  carePackages: CarePackage[];
+  /** Cosmetic decor and finds on the shelf. */
+  keepsakes: string[];
 }
 
 function zeroRecord<K extends string>(keys: readonly K[]): Record<K, number> {
@@ -200,6 +237,11 @@ export function createNewState(now: number): GameState {
       creditsEarned: 0,
       ordersFilled: 0,
       mailRead: 0,
+      boardOrders: 0,
+      rocketSlotsLoaded: 0,
+      cratesShipped: 0,
+      grandShipments: 0,
+      carePackagesOpened: 0,
     },
     tutorial: { planted: false, built: false, harvested: false, ordered: false, unloaded: false },
     stamps: [],
@@ -209,6 +251,10 @@ export function createNewState(now: number): GameState {
     pendingLevelUps: [],
     orders: [],
     mailAt: now + BALANCE.mail.firstSeconds * 1000,
+    rocketWindow: null,
+    grand: null,
+    carePackages: [],
+    keepsakes: [],
   };
 }
 
@@ -266,7 +312,12 @@ export function migrate(raw: unknown, now: number): GameState {
     stamps: Array.isArray(s.stamps) ? s.stamps : [],
     orders: Array.isArray(s.orders) ? s.orders.filter((o) => o && Array.isArray(o.items)) : [],
     pendingLevelUps: Array.isArray(s.pendingLevelUps) ? s.pendingLevelUps : [],
+    carePackages: Array.isArray(s.carePackages) ? s.carePackages.filter((p) => p && p.contents) : [],
+    keepsakes: Array.isArray(s.keepsakes) ? s.keepsakes : [],
+    rocketWindow: s.rocketWindow && Array.isArray(s.rocketWindow.slots) ? s.rocketWindow : null,
+    grand: s.grand && Array.isArray(s.grand.crates) ? s.grand : null,
   };
+  if (merged.rocket.status === 'loading' && !merged.rocketWindow) merged.rocket.status = 'home';
   if (typeof s.xp !== 'number' || !Number.isFinite(s.xp)) {
     merged.xp = s.modules ? estimateXp(merged) : 0;
     merged.pendingLevelUps = [];

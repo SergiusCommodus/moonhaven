@@ -22,10 +22,11 @@
 
 ### Coordination
 - The 3D run is finished, so there is nothing to wait for. Shared 3D files I touch are listed here as I go.
-- `src/render3d/World3D.ts` and `src/render/World.ts`: the scaffold timer now reads the upgrade time from the new formula (one line each).
+- `src/render3d/World3D.ts` and `src/render/World.ts`: the scaffold timer now reads the upgrade time from the new formula (one line each), and a rocket in the new `loading` state waits on the pad (no crate bubble) and launches home when it departs.
 
 ### Milestone log (long-play run)
 - **M1 done.** All tunable numbers in `src/config/balance.ts`; formulas in `src/core/economy.ts`; `npm run simulate` plays 7 days; steady clock and safe offline time; analytics stub. Tests 18 to 28, all pass.
+- **M2 done.** Orders sheet has three tabs. Supply Desk unchanged. Rocket Window: unloading a rocket opens 4 to 6 slots and a 45 minute departure clock; Launch now any time; partial loads pay; a full load pays 25% more and a stamp. Grand Shipment: 8 to 12 crates a week from colony level 3, each pays, the last sends a Care Package and a rare stamp. A collector stamp every 5 orders on any board. Tests 36.
 
 ## FINISH REPORT: VISUAL UPGRADE RUN (December 2, 2026)
 

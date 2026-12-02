@@ -883,7 +883,7 @@ export class World {
       return;
     }
     this.rocket.visible = true;
-    if (r.status === 'landed') {
+    if (r.status === 'landed' || r.status === 'loading') {
       this.rocket.x = pad.x;
       this.rocket.y = pad.y;
       const k = Math.min(1, (this.time - this.landedAt) / 0.5);
@@ -891,7 +891,7 @@ export class World {
       this.rocket.scale.set(1 + sq, 1 - sq);
       this.rocket.rotation = 0;
       this.rocket.zIndex = pad.y;
-      this.rocketBubble.visible = true;
+      this.rocketBubble.visible = r.status === 'landed';
       const bk = Math.min(1, Math.max(0, (this.time - this.landedAt - 0.4) / 0.45));
       this.rocketBubble.scale.set(this.reduced ? 1 : ease.outBack(bk));
       this.rocketBubble.y = -this.L.tileW * 1.3 + this.bob(2);

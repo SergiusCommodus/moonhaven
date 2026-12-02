@@ -113,7 +113,9 @@ describe('rockets', () => {
     expect(R.unloadRocket(s, T0).ok).toBe(false);
     const u = R.unloadRocket(s, T0 + trip);
     expect(u.value).toEqual(BALANCE.rocket.cargo);
-    expect(s.rocket.status).toBe('home');
+    // After unloading, the rocket waits on the pad with cargo slots (the Rocket Window).
+    expect(s.rocket.status).toBe('loading');
+    expect(s.rocketWindow!.slots.length).toBeGreaterThanOrEqual(BALANCE.rocketWindow.slotsMin);
   });
 
   it('real launch doubles cargo for 24 hours and drops a pod', () => {

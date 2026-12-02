@@ -12,7 +12,8 @@ export function tickTimers(root: ParentNode, now: number) {
   root.querySelectorAll<HTMLElement>('[data-from][data-to]').forEach((el) => {
     const from = Number(el.dataset.from);
     const to = Number(el.dataset.to);
-    const t = to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 1;
+    let t = to > from ? Math.max(0, Math.min(1, (now - from) / (to - from))) : 1;
+    if (el.dataset.reverse) t = 1 - t;
     el.style.transform = `scaleX(${t.toFixed(3)})`;
   });
 }

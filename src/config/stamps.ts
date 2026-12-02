@@ -4,6 +4,8 @@ export interface StampDef {
   title: string;
   hint: string;
   icon: string;
+  /** Shown with a gold edge in the book. */
+  rare?: boolean;
 }
 
 export const STAMPS: StampDef[] = [
@@ -27,4 +29,34 @@ export const STAMPS: StampDef[] = [
   { id: 'mail-first', title: 'You’ve Got Mail', hint: 'Open a letter from Earth', icon: '💌' },
   { id: 'level-5', title: 'Growing Town', hint: 'Reach colony level 5', icon: '🏡' },
   { id: 'level-10', title: 'Moon Metropolis', hint: 'Reach colony level 10', icon: '🌆' },
+  { id: 'rocket-full', title: 'Packed to the Fins', hint: 'Send a rocket home with every slot loaded', icon: '🧳' },
+  // Collector series: one every few orders on any board.
+  ...[
+    ['Air Mail', '✉️'],
+    ['Lunar Post', '📮'],
+    ['Crater Express', '🚚'],
+    ['Star Parcel', '⭐'],
+    ['Orbit Delivery', '🪐'],
+    ['Comet Courier', '☄️'],
+    ['Moonbeam Mail', '🌙'],
+    ['Earthrise Edition', '🌍'],
+    ['Silver Rocket', '🚀'],
+    ['Golden Fins', '🏅'],
+    ['Tranquility Post', '🕊️'],
+    ['Big Dipper', '🥄'],
+  ].map(([title, icon], i) => ({ id: `post-${i + 1}`, title, hint: `Fill ${(i + 1) * 5} orders on any board`, icon })),
+  // Rare stamps from finishing a Grand Shipment.
+  ...[
+    ['Grand Voyage', '🎁'],
+    ['Silver Shipment', '🥈'],
+    ['Golden Shipment', '🥇'],
+    ['Diamond Delivery', '💎'],
+    ['Royal Rocket', '👑'],
+    ['Starlight Cargo', '✨'],
+    ['Aurora Freight', '🌈'],
+    ['Legend of the Lanes', '🏆'],
+  ].map(([title, icon], i) => ({ id: `grand-${i + 1}`, title, hint: i === 0 ? 'Finish a Grand Shipment' : `Finish ${i + 1} Grand Shipments`, icon, rare: true })),
 ];
+
+export const COLLECTOR_STAMPS = Array.from({ length: 12 }, (_, i) => `post-${i + 1}`);
+export const GRAND_STAMPS = Array.from({ length: 8 }, (_, i) => `grand-${i + 1}`);

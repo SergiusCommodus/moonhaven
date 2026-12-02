@@ -10,6 +10,8 @@ import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type Recip
 import { createNewState, type GameState, type ModuleState } from '../src/core/state';
 import * as R from '../src/core/rules';
 import { byLevel, upgradePrice } from '../src/core/economy';
+import * as B from '../src/core/boards';
+import { openCarePackage } from '../src/core/extras';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -121,6 +123,14 @@ function chores(t: number, endOfSession: boolean) {
     again = false;
     for (const o of s.orders) if (R.canFillOrder(s, o, t) && R.fillOrder(s, o.id, t).ok) again = true;
   }
+  // Rocket Window and Grand Shipment.
+  if (s.rocket.status === 'loading' && s.rocketWindow) {
+    s.rocketWindow.slots.forEach((_, i) => B.loadSlot(s, i, t));
+    // Load what we can, then send it off so the next rocket can come.
+    B.departRocket(s, t);
+  }
+  if (s.grand && B.grandOpen(s, t)) s.grand.crates.forEach((_, i) => B.shipCrate(s, i, t));
+  for (const p of [...s.carePackages]) openCarePackage(s, p.id);
   // Cook what orders want, else the priciest meal we can make.
   for (const m of s.modules.filter((x) => x.kind === 'galley' && !x.cooking && !R.isBusy(x, t))) {
     const asked = s.orders.flatMap((o) => o.items.filter((i) => i.kind === 'meal').map((i) => i.id as RecipeId));

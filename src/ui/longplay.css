@@ -1,0 +1,149 @@
+/* Screens added in the long-play run: boards, crew needs, expeditions, goals, events, friends, photo mode. */
+
+/* ---------- Tabs ---------- */
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: rgba(11, 10, 31, 0.45);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tab {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: 800 13px/1.1 system-ui, sans-serif;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, transform 0.2s var(--spring);
+}
+.tab:active {
+  transform: scale(0.96);
+}
+.tab.sel {
+  background: var(--panel-3);
+  color: var(--cream);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.3);
+}
+.tab-note {
+  min-width: 18px;
+  padding: 2px 6px;
+  border-radius: 9px;
+  background: var(--rose);
+  color: #fff;
+  font-size: 11px;
+}
+
+/* ---------- Slots and crates ---------- */
+.slots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+.slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px 8px;
+  border-radius: 16px;
+  background: var(--card);
+  border: 1.5px dashed var(--line-2);
+  text-align: center;
+  transition: transform 0.25s var(--spring), border-color 0.2s ease;
+}
+.slot.can {
+  border: 1.5px solid var(--teal);
+  background: radial-gradient(circle at 50% 25%, rgba(31, 184, 160, 0.28), transparent 70%), var(--card);
+}
+.slot.done {
+  border: 1.5px solid var(--gold);
+  background: radial-gradient(circle at 50% 25%, rgba(217, 154, 43, 0.25), transparent 70%), var(--card);
+  animation: bump 0.45s var(--spring);
+}
+.slot-n {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.slot-name {
+  font-weight: 700;
+}
+.slot .btn-tiny {
+  margin-top: 4px;
+}
+.slot-tag {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gold-l);
+}
+.window-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.window-pay {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.window-clock i {
+  background: linear-gradient(90deg, var(--teal), #8ff0dc);
+}
+.empty-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 8px;
+  text-align: center;
+}
+.ic.huge {
+  width: 64px;
+  height: 64px;
+}
+
+/* ---------- Book extras ---------- */
+.stamp.rare.got {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(217, 154, 43, 0.35), 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+.shelf {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 8px;
+}
+.keep {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1.5px solid var(--line);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+.keep-ic {
+  font-size: 26px;
+  line-height: 1.1;
+}
+.keep.missing {
+  opacity: 0.35;
+}

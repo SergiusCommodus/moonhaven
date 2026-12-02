@@ -6,6 +6,7 @@
 import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
 import { GIVERS, LETTERS } from '../config/earth';
 import { CREW, type Job } from '../config/crew';
+import { advanceBoards, countBoardOrder, openRocketWindow } from './boards';
 import { byLevel, buildPrice, milestoneMult, moodBonus, upgradePrice, widthMult } from './economy';
 import { emptyPlots, levelForXp, makeModule, xpForLevel, type Cargo, type GameState, type ModuleState, type OrderItem, type OrderState } from './state';
 
@@ -192,6 +193,7 @@ export function advance(state: GameState, now: number): AdvanceResult {
   }
   stepTime(state, now);
   ensureOrders(state, now);
+  stamps.push(...advanceBoards(state, now));
   return { stamps, finished };
 }
 
@@ -214,7 +216,7 @@ export function collectSolar(state: GameState): Result<number> {
   return { ok: true, value: amount };
 }
 
-function addCredits(state: GameState, n: number) {
+export function addCredits(state: GameState, n: number) {
   state.credits += n;
   state.stats.creditsEarned += n;
 }
@@ -403,6 +405,7 @@ export function orderRocket(state: GameState, now: number): Result<number> {
   syncRocket(state, now);
   if (state.rocket.status === 'flying') return fail('A rocket is already on the way.');
   if (state.rocket.status === 'landed') return fail('Unload the rocket on the pad first.');
+  if (state.rocket.status === 'loading') return fail('The rocket on the pad is still loading. Launch it first.');
   advance(state, now);
   const first = state.stats.rocketsLaunched === 0;
   const ms = Math.round((first ? BALANCE.rocket.firstTravelSeconds : BALANCE.rocket.travelSeconds * jobSpeed(state, 'pilot')) * SEC);
@@ -444,6 +447,7 @@ export function unloadRocket(state: GameState, now: number): Result<Cargo> {
   addCredits(state, cargo.credits);
   state.parts += cargo.parts;
   state.rocket = { status: 'home', launchedAt: 0, arrivesAt: 0, tripMs: 0, liftoffScore: null };
+  openRocketWindow(state, now);
   state.stats.rocketsLanded += 1;
   state.tutorial.unloaded = true;
   const stamps = award(state, 'rocket-landed');
@@ -604,7 +608,7 @@ export function takeLevelUp(state: GameState): number | null {
 
 // ---------- Earth orders ----------
 
-function rng(seed: number) {
+export function rng(seed: number) {
   let s = seed >>> 0;
   return () => {
     s = (s + 0x6d2b79f5) >>> 0;
@@ -615,7 +619,7 @@ function rng(seed: number) {
   };
 }
 
-function itemPrice(it: { kind: 'crop' | 'meal'; id: string }): number {
+export function itemPrice(it: { kind: 'crop' | 'meal'; id: string }): number {
   return it.kind === 'crop' ? BALANCE.crops[it.id as CropId].sellPrice : BALANCE.galley.recipes[it.id as RecipeId].sellPrice;
 }
 
@@ -631,16 +635,7 @@ function makeOrder(state: GameState, readyAt: number): OrderState {
   if (state.stats.ordersFilled === 0 && !state.orders.some((o) => o.items.some((i) => i.id === 'potato'))) {
     return { id, items: [{ kind: 'crop', id: 'potato', qty: 2 }], credits: 30, parts: 1, xp: 5, giver: 0, readyAt };
   }
-  const gh = state.modules.filter((m) => m.kind === 'greenhouse');
-  const crops = CROP_IDS.filter((c) => state.level >= BALANCE.crops[c].unlockLevel && gh.some((m) => m.level >= BALANCE.crops[c].unlockGreenhouseLevel));
-  const hasGalley = state.modules.some((m) => m.kind === 'galley');
-  const meals = hasGalley
-    ? RECIPE_IDS.filter((rid) => Object.keys(BALANCE.galley.recipes[rid].needs).every((c) => crops.includes(c as CropId)))
-    : [];
-  const pool: { kind: 'crop' | 'meal'; id: CropId | RecipeId }[] = [
-    ...crops.map((c) => ({ kind: 'crop' as const, id: c })),
-    ...meals.map((m) => ({ kind: 'meal' as const, id: m })),
-  ];
+  const pool = itemPool(state);
   const n = pool.length > 1 && r() < 0.4 ? 2 : 1;
   const items: OrderItem[] = [];
   for (let i = 0; i < n; i++) {
@@ -662,11 +657,20 @@ function makeOrder(state: GameState, readyAt: number): OrderState {
   return { id, items, credits, parts, xp, giver: Math.floor(r() * GIVERS.length), readyAt };
 }
 
+/** Everything the colony can make right now: unlocked crops, and meals once there is a Galley. */
+export function itemPool(state: GameState): { kind: 'crop' | 'meal'; id: CropId | RecipeId }[] {
+  const gh = state.modules.filter((m) => m.kind === 'greenhouse');
+  const crops = CROP_IDS.filter((c) => state.level >= BALANCE.crops[c].unlockLevel && gh.some((m) => m.level >= BALANCE.crops[c].unlockGreenhouseLevel));
+  const hasGalley = state.modules.some((m) => m.kind === 'galley');
+  const meals = hasGalley ? RECIPE_IDS.filter((rid) => Object.keys(BALANCE.galley.recipes[rid].needs).every((c) => crops.includes(c as CropId))) : [];
+  return [...crops.map((c) => ({ kind: 'crop' as const, id: c })), ...meals.map((m) => ({ kind: 'meal' as const, id: m }))];
+}
+
 export function ensureOrders(state: GameState, now: number) {
   while (state.orders.length < BALANCE.orders.slots) state.orders.push(makeOrder(state, now));
 }
 
-function have(state: GameState, it: OrderItem): number {
+export function have(state: GameState, it: OrderItem): number {
   return it.kind === 'crop' ? state.pantry[it.id as CropId] : state.meals[it.id as RecipeId];
 }
 
@@ -693,6 +697,7 @@ export function fillOrder(state: GameState, orderId: string, now: number): Resul
   state.parts += o.parts;
   state.stats.ordersFilled += 1;
   const stamps = award(state, 'order-first');
+  stamps.push(...countBoardOrder(state));
   if (state.stats.ordersFilled >= 10) stamps.push(...award(state, 'orders-10'));
   stamps.push(...gainXp(state, o.xp));
   state.orders[i] = makeOrder(state, now + BALANCE.orders.refillSeconds * SEC);
