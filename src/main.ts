@@ -9,6 +9,7 @@ import * as R from './core/rules';
 import { Store } from './game/store';
 import { maybeNeed } from './core/crew';
 import { maybeIncident } from './core/incidents';
+import { maybeMoonMan } from './core/daily';
 import { getGfxChoice, supportsWebGL2 } from './render/quality';
 import type { WorldDriver, WorldHandlers } from './render/view';
 import { feed } from './services/launches';
@@ -174,6 +175,8 @@ async function start() {
       store.save();
       ui.incidentStarted();
     }
+    // The Moon Man only peeks out while you are watching.
+    if (!document.hidden && maybeMoonMan(store.state)) store.save();
     watchLandings();
   }, 1000);
 

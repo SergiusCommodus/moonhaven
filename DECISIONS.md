@@ -92,3 +92,5 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **Ignoring a mishap is fine.** Each sorts itself out after 6 to 12 minutes (even while the game is closed) and still gives cheer, just less (4 instead of 8). Only dusty panels touch output: that one Solar Farm runs at 85% until swept. Nothing else slows down.
 - **Rover finds are fixed when the rover leaves** and shown on the send screen, so a trip is never a gamble. Each route has its own keepsakes; the first one you do not own yet is the find.
 - **One hub for the long game.** A "Moon Life" sheet (target button in the top bar) holds Goals, Rover, Gifts, Event and Friends as tabs, so the bottom bar keeps its five everyday buttons.
+- **Daily goals count from when they are handed out** (a stat snapshot), so progress before midnight never counts twice. Rewards are fixed by slot: credits, parts, then a keepsake (or credits once all keepsakes are owned).
+- **The Moon Man peeks in about every 22 minutes of play** (first after 6 minutes), only while the game is open. His gift cycles credits, parts, keepsake and is printed on him before you tap.

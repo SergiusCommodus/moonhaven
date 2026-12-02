@@ -9,6 +9,7 @@ import { CREW, SKILL_MODULES, type Job } from '../config/crew';
 import { advanceBoards, countBoardOrder, openRocketWindow } from './boards';
 import { autoAssign, welcomeArrivals } from './crew';
 import { incidentPace, settleIncident } from './incidents';
+import { ensureDaily } from './daily';
 import { byLevel, buildPrice, milestoneMult, moodBonus, upgradePrice, widthMult } from './economy';
 import { emptyPlots, levelForXp, makeModule, xpForLevel, type Cargo, type GameState, type ModuleState, type OrderItem, type OrderState } from './state';
 
@@ -100,6 +101,7 @@ export function sayHi(state: GameState, crewId: string, now: number): Result<str
   if (ready) {
     c.mood = Math.min(100, c.mood + BALANCE.crew.sayHi.mood);
     c.lastHiAt = now;
+    state.stats.hellos = (state.stats.hellos ?? 0) + 1;
   }
   return { ok: true, value: line, stamps: checkCrewStamps(state) };
 }
@@ -198,6 +200,7 @@ export function advance(state: GameState, now: number): AdvanceResult {
   stepTime(state, now);
   ensureOrders(state, now);
   stamps.push(...advanceBoards(state, now));
+  ensureDaily(state, now);
   welcomeArrivals(state);
   // A mishap that sorted itself out ends here. New ones never start in advance().
   const settled = settleIncident(state, now);
@@ -425,6 +428,7 @@ export function plantAll(state: GameState, moduleId: string, crop: CropId, now: 
     p.readyAt = now + ms;
   }
   useMood(state, 'botanist', BALANCE.crew.moodCost.plant);
+  state.stats.plantings = (state.stats.plantings ?? 0) + free.length;
   state.tutorial.planted = true;
   return { ok: true, value: free.length };
 }

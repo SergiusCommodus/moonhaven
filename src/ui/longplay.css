@@ -529,3 +529,130 @@
 .rover-plan {
   border-style: dashed;
 }
+
+/* ---------- Goals and gifts ---------- */
+.reward-line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.reward-line .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(11, 10, 31, 0.4);
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.goal .row {
+  align-items: center;
+  gap: 8px;
+}
+.goal .meter {
+  margin: 6px 0 4px;
+}
+.goal-check {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--line-2);
+  color: var(--gold-l);
+  font-weight: 900;
+}
+.goal.done {
+  border-color: var(--teal);
+}
+.goal.done .goal-check {
+  border-color: var(--teal);
+  background: var(--teal);
+  color: #fff;
+}
+.goal.claimed {
+  opacity: 0.6;
+}
+.goal.claimed .goal-check {
+  background: var(--gold);
+  border-color: var(--gold);
+  color: #fff;
+}
+.package {
+  border-color: var(--gold);
+  background: radial-gradient(circle at 10% 50%, rgba(217, 154, 43, 0.22), transparent 60%), var(--card);
+}
+.package .row {
+  align-items: center;
+  gap: 10px;
+}
+.package-ic {
+  font-size: 34px;
+}
+
+/* ---------- The Moon Man ---------- */
+.moonman {
+  position: absolute;
+  left: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 6px;
+  border: 2px solid var(--ink);
+  border-left: 0;
+  border-radius: 0 22px 22px 0;
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3);
+  pointer-events: auto;
+  animation: moonman-in 0.7s var(--spring);
+  text-align: left;
+}
+.moonman[hidden] {
+  display: none;
+}
+.moonman.out {
+  transform: translateX(-110%);
+  transition: transform 0.35s ease-in;
+}
+.moonman-face {
+  position: relative;
+  font-size: 40px;
+  line-height: 1;
+  animation: moonman-bob 2.4s ease-in-out infinite;
+}
+.moonman-hat {
+  position: absolute;
+  left: 50%;
+  top: -18px;
+  font-size: 24px;
+  transform: translateX(-50%) rotate(-12deg);
+}
+.moonman-say {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+}
+.modal-open .moonman {
+  display: none;
+}
+@keyframes moonman-in {
+  from {
+    transform: translateX(-110%);
+  }
+}
+@keyframes moonman-bob {
+  50% {
+    transform: translateY(-3px) rotate(4deg);
+  }
+}
+.goal .row,
+.package .row,
+.rover-trip .row {
+  display: flex;
+}

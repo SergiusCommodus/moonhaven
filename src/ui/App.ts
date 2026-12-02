@@ -20,6 +20,7 @@ import { tickTimers } from './timers';
 import { crewPanel, fixNeed, NeedBubbles } from './crewui';
 import { LiveLayer } from './live';
 import { hubNote, openHub } from './hub';
+import { MoonManPeek } from './goals';
 import { moduleExtras } from './modextras';
 import { fillableOnBoards, ordersPanel, rocketWindowBlock, type BoardTab } from './boards';
 
@@ -66,6 +67,7 @@ export class UI {
   private hints: Hints;
   private needs!: NeedBubbles;
   private live!: LiveLayer;
+  private moonMan!: MoonManPeek;
   /** Photo mode hides the interface. */
   photoMode = false;
   private movingId: string | null = null;
@@ -90,6 +92,7 @@ export class UI {
     this.hints = new Hints(this);
     this.needs = new NeedBubbles(this);
     this.live = new LiveLayer(this);
+    this.moonMan = new MoonManPeek(this);
     document.addEventListener('pointerdown', () => unlockAudio(), { once: true });
     // Tiny press feedback on every button.
     root.addEventListener('pointerdown', (e) => {
@@ -223,6 +226,7 @@ export class UI {
     if (this.hubNote.textContent !== String(hn)) this.hubNote.textContent = String(hn);
     this.sheet.refresh();
     this.live.update();
+    this.moonMan.update();
     tickTimers(this.root, t);
     this.maybeLevelUp();
   }

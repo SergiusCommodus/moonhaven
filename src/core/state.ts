@@ -221,7 +221,7 @@ export interface GameState {
   /** Three goals a day. */
   daily: DailyState | null;
   /** The Moon Man drops by now and then with a small gift. */
-  moonMan: { nextPlayMs: number; peeking: boolean; visits: number };
+  moonMan: { nextPlayMs: number; peeking: boolean; visits: number; untilPlayMs: number };
   /** Holiday event progress by event id: counters at the start and goals claimed. */
   events: Record<string, EventProgress>;
   /** Older colonies kept as snapshots after founding a New Crater. */
@@ -391,7 +391,7 @@ export function createNewState(now: number): GameState {
     log: [],
     expeditions: [],
     daily: null,
-    moonMan: { nextPlayMs: 0, peeking: false, visits: 0 },
+    moonMan: { nextPlayMs: 0, peeking: false, visits: 0, untilPlayMs: 0 },
     events: {},
     snapshots: [],
   };
