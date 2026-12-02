@@ -21,6 +21,7 @@ import { crewPanel, fixNeed, NeedBubbles } from './crewui';
 import { LiveLayer } from './live';
 import { hubNote, openHub } from './hub';
 import { MoonManPeek } from './goals';
+import { applyEventTheme, craterBlock } from './eventsui';
 import { moduleExtras } from './modextras';
 import { fillableOnBoards, ordersPanel, rocketWindowBlock, type BoardTab } from './boards';
 
@@ -227,6 +228,7 @@ export class UI {
     this.sheet.refresh();
     this.live.update();
     this.moonMan.update();
+    applyEventTheme(this.root);
     tickTimers(this.root, t);
     this.maybeLevelUp();
   }
@@ -1183,6 +1185,7 @@ export class UI {
         ),
         h('p', { class: 'muted small' }, 'Earn XP by harvesting, filling orders, building, upgrading, landing rockets and cooking.'),
       );
+      box.append(this.label('New Crater'), craterBlock(this));
       box.append(this.label(`Collection Book · ${s.stamps.length} of ${STAMPS.length}`));
       const grid = h('div', { class: 'stamps' });
       for (const st of STAMPS) {

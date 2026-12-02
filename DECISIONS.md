@@ -94,3 +94,5 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **One hub for the long game.** A "Moon Life" sheet (target button in the top bar) holds Goals, Rover, Gifts, Event and Friends as tabs, so the bottom bar keeps its five everyday buttons.
 - **Daily goals count from when they are handed out** (a stat snapshot), so progress before midnight never counts twice. Rewards are fixed by slot: credits, parts, then a keepsake (or credits once all keepsakes are owned).
 - **The Moon Man peeks in about every 22 minutes of play** (first after 6 minutes), only while the game is open. His gift cycles credits, parts, keepsake and is printed on him before you tap.
+- **Events run on the player's local dates** and count only what happens after the colony first sees the event. Missing an event loses nothing; it just ends.
+- **New Crater keeps the whole crew** (they are the heart of the game), stamps, keepsakes, packages and goals. Buildings, money, level and pantry start fresh. It waits if the rover is out, so no finds are lost. The last 10 old colonies are kept as snapshots.

@@ -10,6 +10,7 @@ import { advanceBoards, countBoardOrder, openRocketWindow } from './boards';
 import { autoAssign, welcomeArrivals } from './crew';
 import { incidentPace, settleIncident } from './incidents';
 import { ensureDaily } from './daily';
+import { ensureEvents } from './events';
 import { byLevel, buildPrice, milestoneMult, moodBonus, upgradePrice, widthMult } from './economy';
 import { emptyPlots, levelForXp, makeModule, xpForLevel, type Cargo, type GameState, type ModuleState, type OrderItem, type OrderState } from './state';
 
@@ -201,6 +202,7 @@ export function advance(state: GameState, now: number): AdvanceResult {
   ensureOrders(state, now);
   stamps.push(...advanceBoards(state, now));
   ensureDaily(state, now);
+  ensureEvents(state, now);
   welcomeArrivals(state);
   // A mishap that sorted itself out ends here. New ones never start in advance().
   const settled = settleIncident(state, now);
