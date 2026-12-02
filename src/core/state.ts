@@ -134,6 +134,8 @@ export interface TutorialState {
   harvested: boolean;
   ordered: boolean;
   unloaded: boolean;
+  /** The 5 first-steps goals are done (or this colony is older than them). */
+  firstSteps?: boolean;
 }
 
 export interface Stats {
@@ -464,6 +466,8 @@ export function migrate(raw: unknown, now: number): GameState {
     snapshots: Array.isArray(s.snapshots) ? s.snapshots : [],
   };
   if (merged.rocket.status === 'loading' && !merged.rocketWindow) merged.rocket.status = 'home';
+  // Colonies from before the first-steps card skip it once they are past the start.
+  if (s.tutorial && s.tutorial.firstSteps === undefined && (merged.stats.ordersFilled > 0 || merged.level >= 3)) merged.tutorial.firstSteps = true;
   if (typeof s.xp !== 'number' || !Number.isFinite(s.xp)) {
     merged.xp = s.modules ? estimateXp(merged) : 0;
     merged.pendingLevelUps = [];

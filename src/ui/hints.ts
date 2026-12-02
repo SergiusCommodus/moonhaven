@@ -50,10 +50,18 @@ export class Hints {
     if (!tut.harvested && gh && R.readyCount(gh, t) > 0) {
       if (sheet === `module:${gh.id}`) return this.dom('harvest', 'Harvest');
       if (sheet) return null;
+      const swipe = this.dom(`swipe-${gh.id}`, 'Swipe to harvest!');
+      if (swipe) return swipe;
       const p = ui.world.moduleScreenPos(gh.id);
       return p ? { ...p, label: 'Ready to harvest!' } : null;
     }
-    if (!tut.built) {
+    // First Earth order comes before building, so the first minute is plant, harvest, deliver.
+    if (tut.harvested && s.stats.ordersFilled === 0 && R.fillableOrders(s, t) > 0) {
+      if (sheet === 'orders') return this.dom('fill-order', 'Send it to Earth');
+      if (sheet) return null;
+      return this.dom('bar-orders', 'An order you can fill!');
+    }
+    if (!tut.built && s.stats.ordersFilled > 0) {
       if (ui.placing) {
         const spot = [
           [2, 1],

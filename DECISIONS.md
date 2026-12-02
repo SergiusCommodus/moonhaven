@@ -99,3 +99,6 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **No free text between players.** Postcards are preset ids checked by the database; visits are read-only with a once-a-day wave. Nothing to moderate.
 - **Points are set on the server.** The client only says what happened (`record_action(kind, time)`); the function picks the points, rejects odd times and too-fast actions, and caps 600 points an hour.
 - **Friends are sample data for now**, clearly labelled in the tab. The two service exports at the bottom of `src/services/social.ts` are the only lines to change when Supabase is ready.
+- **The colony is named on the loading screen**, so the wait for 3D becomes the first choice. Returning players skip it; older saves keep the name "Moonhaven".
+- **Swipe to harvest is a strip under each ripe greenhouse** rather than a swipe on the 3D view, because dragging the view already moves the camera. A tap on the strip also harvests.
+- **First order before first build.** The first minute is plant, harvest, deliver; building the Solar Farm is the fifth step and the "first unlock".

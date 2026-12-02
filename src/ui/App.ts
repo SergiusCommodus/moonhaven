@@ -23,6 +23,7 @@ import { hubNote, openHub } from './hub';
 import { MoonManPeek } from './goals';
 import { applyEventTheme, craterBlock } from './eventsui';
 import './friends';
+import { FirstSteps, HarvestSwipes } from './firststeps';
 import { moduleExtras } from './modextras';
 import { fillableOnBoards, ordersPanel, rocketWindowBlock, type BoardTab } from './boards';
 
@@ -70,6 +71,8 @@ export class UI {
   private needs!: NeedBubbles;
   private live!: LiveLayer;
   private moonMan!: MoonManPeek;
+  private swipes!: HarvestSwipes;
+  private firstSteps!: FirstSteps;
   /** Photo mode hides the interface. */
   photoMode = false;
   private movingId: string | null = null;
@@ -95,6 +98,8 @@ export class UI {
     this.needs = new NeedBubbles(this);
     this.live = new LiveLayer(this);
     this.moonMan = new MoonManPeek(this);
+    this.swipes = new HarvestSwipes(this);
+    this.firstSteps = new FirstSteps(this);
     document.addEventListener('pointerdown', () => unlockAudio(), { once: true });
     // Tiny press feedback on every button.
     root.addEventListener('pointerdown', (e) => {
@@ -229,6 +234,7 @@ export class UI {
     this.sheet.refresh();
     this.live.update();
     this.moonMan.update();
+    this.firstSteps.update();
     applyEventTheme(this.root);
     tickTimers(this.root, t);
     this.maybeLevelUp();
@@ -245,6 +251,7 @@ export class UI {
 
   /** Called every animation frame. */
   frame() {
+    this.swipes.update();
     this.hints.update();
     this.needs.update();
   }
@@ -1224,7 +1231,7 @@ export class UI {
       h('div', { class: 'burst' }),
       h('div', { class: 'big-badge pop' }, h('span', { class: 'big-badge-n' }, String(level))),
       h('h2', { class: 'modal-title' }, 'Colony level up!'),
-      h('p', { class: 'muted' }, 'Moonhaven is growing. Earth sends a gift.'),
+      h('p', { class: 'muted' }, `${this.store.state.colonyName || 'Moonhaven'} is growing. Earth sends a gift.`),
       this.rewardChips(rw),
       unlocks.length ? h('div', { class: 'unlocks center' }, h('div', { class: 'section-label' }, 'New to try'), ...unlocks.map((u) => h('span', { class: 'unlock' }, icon('star', 'ic sm'), u))) : null,
       h('div', { class: 'btn-row center' }, h('button', {

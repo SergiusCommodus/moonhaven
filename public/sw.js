@@ -1,7 +1,7 @@
 // Moonhaven offline helper. Keeps a copy of the game so it opens without internet.
 // Pages: network first (so updates arrive), falling back to the saved copy.
 // Files with hashed names: saved copy first (they never change).
-const CACHE = 'moonhaven-v2';
+const CACHE = 'moonhaven-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', './index.html', './manifest.webmanifest', './icons/icon-192.png'])).catch(() => {}));

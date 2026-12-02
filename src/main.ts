@@ -10,6 +10,7 @@ import { Store } from './game/store';
 import { maybeNeed } from './core/crew';
 import { maybeIncident } from './core/incidents';
 import { maybeMoonMan } from './core/daily';
+import { askName, bootToy, stepMs } from './ui/firststeps';
 import { getGfxChoice, supportsWebGL2 } from './render/quality';
 import type { WorldDriver, WorldHandlers } from './render/view';
 import { feed } from './services/launches';
@@ -74,6 +75,10 @@ async function start() {
   if (store.awayMs > 60_000) analytics.track('offline_return', { awayMs: store.awayMs });
   const gameEl = document.getElementById('game')!;
   const uiEl = document.getElementById('ui')!;
+  // Something to tap right away, and a name for a new colony while the world loads.
+  bootToy();
+  const naming = store.state.colonyName ? null : askName();
+  if (store.isNew) analytics.track('tutorial_step', { step: 'loading', ms: stepMs() });
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   document.documentElement.classList.toggle('reduced', motion.matches);
@@ -217,6 +222,15 @@ async function start() {
   ui.refresh();
   bootStep('Ready!', 1);
   analytics.track('scene_loaded', { ms: Math.round(performance.now() - bootAt), renderer: driver.kind });
+  if (naming) {
+    analytics.track('tutorial_step', { step: 'loaded', ms: stepMs() });
+    bootStep('Ready when you are!', 1);
+    const name = await naming;
+    store.act((s) => {
+      s.colonyName = name;
+      return { ok: true };
+    });
+  }
   const boot = document.getElementById('boot');
   if (boot) {
     boot.classList.add('gone');
