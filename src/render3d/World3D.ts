@@ -28,6 +28,8 @@ const DAY_CYCLE = 12 * 60;
 const LAND_SECONDS = 11;
 /** Buildings drawn a little larger than their 2-unit tile feels right from this distance. */
 const BSCALE = 1.2;
+/** Top of the plaza slab. */
+const DECK = 0.05;
 const DROP_FALL_MS = 6000;
 const PARK = new THREE.Vector3(6.4, 0, -6.6);
 const BY_PAD = new THREE.Vector3(5.75, 0, -3.6);
@@ -229,7 +231,7 @@ export class World3D implements WorldView {
     this.padArm = pd.arm;
     this.padRoot.add(pd.model.root);
     const { pad } = BALANCE.grid;
-    this.padRoot.position.set(tileX(pad.col), 0, tileZ(pad.row));
+    this.padRoot.position.set(tileX(pad.col), DECK, tileZ(pad.row));
     this.scene.add(this.padRoot);
     this.padHit = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 3.4, 12), new THREE.MeshBasicMaterial({ visible: false }));
     this.padHit.position.y = 1.7;
@@ -608,7 +610,7 @@ export class World3D implements WorldView {
     for (const m of state.modules) {
       seen.add(m.id);
       const v = this.moduleView(m);
-      v.root.position.set(tileX(m.col), 0, tileZ(m.row));
+      v.root.position.set(tileX(m.col), DECK, tileZ(m.row));
       const building = m.buildingUntil !== null && now < m.buildingUntil;
       const key = `${m.kind}${m.level}|${m.plots.length}`;
       if (key !== v.modelKey) {
@@ -1278,7 +1280,7 @@ export class World3D implements WorldView {
         if (w.carry && !w.path.length) p = 'carry';
       }
       pose(w.a, p, this.time, w.ph, k, this.reduced);
-      w.a.root.position.set(w.x, 0, w.z);
+      w.a.root.position.set(w.x, DECK, w.z);
       w.a.root.rotation.y = w.yaw;
       // Carried crate sits in the hands.
       if (w.carry) {
@@ -1377,7 +1379,7 @@ export class World3D implements WorldView {
     const hits = this.raycaster.intersectObjects(targets, false);
     // Crew win when close, since they are small.
     const crewHit = hits.find((h) => h.object.userData.crew);
-    if (crewHit && hits[0].distance > crewHit.distance - 1.2) {
+    if (crewHit && crewHit.distance - hits[0].distance < 3) {
       this.handlers.onCrew(crewHit.object.userData.crew as string);
       return;
     }

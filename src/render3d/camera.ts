@@ -158,7 +158,11 @@ export class CameraRig {
   // ---------- Input ----------
 
   private down = (e: PointerEvent) => {
-    this.el.setPointerCapture?.(e.pointerId);
+    try {
+      this.el.setPointerCapture?.(e.pointerId);
+    } catch {
+      /* not a live pointer */
+    }
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() });
     this.vel.x = this.vel.z = 0;
     if (this.pointers.size === 1) this.moved = false;

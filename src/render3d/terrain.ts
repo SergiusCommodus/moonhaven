@@ -298,7 +298,7 @@ export function buildTerrain(q: Quality, mats: Mats): Terrain {
   for (let r = 0; r < 5; r++)
     for (let c = 0; c < 5; c++) {
       const m = new THREE.Mesh(placeGeo, placeMat);
-      m.position.set((c - 2) * TILE, 0.03, (r - 2) * TILE);
+      m.position.set((c - 2) * TILE, 0.075, (r - 2) * TILE);
       m.visible = false;
       m.renderOrder = 2;
       m.userData = { col: c, row: r };
