@@ -1,7 +1,8 @@
 import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
 import { CREW } from '../config/crew';
 
-export const SAVE_VERSION = 2;
+/** Save schema version. 3 = wide modules, crew skills, boards, expeditions (December 2026). */
+export const SAVE_VERSION = 3;
 
 export interface Cargo {
   credits: number;
@@ -24,6 +25,8 @@ export interface ModuleState {
   kind: ModuleKind;
   col: number;
   row: number;
+  /** Tiles wide (1 to 3). A wide module covers col .. col + width - 1. */
+  width: number;
   level: number;
   /** Time when construction finishes, or null if built. */
   buildingUntil: number | null;
@@ -105,6 +108,14 @@ export interface Stats {
 
 export interface GameState {
   version: number;
+  /** The colony's name, picked in the first minute. */
+  colonyName: string;
+  /** How many times the game was opened. Incidents wait for the second. */
+  sessions: number;
+  /** Total time the game has been open and visible (ms). */
+  playMs: number;
+  /** New craters founded (each gives the Pioneer Bonus). */
+  craters: number;
   createdAt: number;
   lastTick: number;
   credits: number;
@@ -149,6 +160,7 @@ export function makeModule(id: string, kind: ModuleKind, col: number, row: numbe
     kind,
     col,
     row,
+    width: 1,
     level: 1,
     buildingUntil,
     upgradingUntil: null,
@@ -160,6 +172,10 @@ export function makeModule(id: string, kind: ModuleKind, col: number, row: numbe
 export function createNewState(now: number): GameState {
   return {
     version: SAVE_VERSION,
+    colonyName: '',
+    sessions: 0,
+    playMs: 0,
+    craters: 0,
     createdAt: now,
     lastTick: now,
     credits: BALANCE.start.credits,
@@ -256,7 +272,10 @@ export function migrate(raw: unknown, now: number): GameState {
     merged.pendingLevelUps = [];
   }
   merged.level = levelForXp(merged.xp);
-  for (const n of ['credits', 'parts', 'solarBank', 'lastTick', 'createdAt', 'nextId', 'mailAt'] as const) {
+  // Colonies from before names existed keep the name everyone knew.
+  if (typeof merged.colonyName !== 'string' || (!merged.colonyName && s.modules)) merged.colonyName = s.modules ? 'Moonhaven' : '';
+  for (const m of merged.modules) if (![1, 2, 3].includes(m.width)) m.width = 1;
+  for (const n of ['credits', 'parts', 'solarBank', 'lastTick', 'createdAt', 'nextId', 'mailAt', 'sessions', 'playMs', 'craters'] as const) {
     if (typeof merged[n] !== 'number' || !Number.isFinite(merged[n])) merged[n] = fresh[n];
   }
   // A clock that jumped backwards should never take anything away.

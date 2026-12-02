@@ -6,6 +6,7 @@
 import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
 import { GIVERS, LETTERS } from '../config/earth';
 import { CREW, type Job } from '../config/crew';
+import { byLevel, buildPrice, milestoneMult, moodBonus, upgradePrice, widthMult } from './economy';
 import { emptyPlots, levelForXp, makeModule, xpForLevel, type Cargo, type GameState, type ModuleState, type OrderItem, type OrderState } from './state';
 
 const SEC = 1000;
@@ -36,12 +37,9 @@ export function crewByJob(state: GameState, job: Job) {
   return state.crew.find((c) => c.id === profile.id)!;
 }
 
-/** Time multiplier for a job. Under 1 means faster. */
+/** Time multiplier for a job. 1 is normal; a cheery crew member makes it up to 10% faster. Never slower. */
 export function jobSpeed(state: GameState, job: Job): number {
-  const label = moodLabel(crewByJob(state, job).mood);
-  if (label === 'Cheery') return BALANCE.crew.speed.cheery;
-  if (label === 'Sleepy') return BALANCE.crew.speed.sleepy;
-  return BALANCE.crew.speed.steady;
+  return 1 / (1 + moodBonus(crewByJob(state, job).mood));
 }
 
 function useMood(state: GameState, job: Job, amount: number) {
@@ -55,8 +53,39 @@ function habitatLevel(state: GameState): number {
 }
 
 export function moodPerHour(state: GameState): number {
-  const table = BALANCE.modules.habitat.moodPerHour;
-  return table[Math.min(habitatLevel(state), table.length) - 1];
+  return byLevel(BALANCE.modules.habitat.moodPerHour, habitatLevel(state)) * kindMult(state, 'habitat');
+}
+
+// ---------- Economy helpers ----------
+
+/** Tiles of a kind (a 3-wide module counts 3). */
+export function unitsOf(state: GameState, kind: ModuleKind): number {
+  return state.modules.filter((m) => m.kind === kind).reduce((n, m) => n + (m.width || 1), 0);
+}
+
+/** Total levels of a kind, for milestones (a 2-wide level 3 counts 6). */
+export function levelsOwned(state: GameState, kind: ModuleKind): number {
+  return state.modules.filter((m) => m.kind === kind && m.buildingUntil === null).reduce((n, m) => n + m.level * (m.width || 1), 0);
+}
+
+/** Everything that lifts a kind's output: milestones and the Pioneer Bonus. */
+export function kindMult(state: GameState, kind: ModuleKind): number {
+  return milestoneMult(levelsOwned(state, kind)) * pioneerMult(state);
+}
+
+/** The Pioneer Bonus from founding new craters. */
+export function pioneerMult(state: GameState): number {
+  return 1 + (state.craters ?? 0) * BALANCE.prestige.pioneerBonus;
+}
+
+/** Output of one module compared to a plain level 1 tile, before its own level table. */
+export function moduleMult(state: GameState, m: ModuleState): number {
+  return widthMult(m.width || 1) * (1 + crewBonus(state, m));
+}
+
+/** Growing spots in a greenhouse for its level and width. */
+export function plotsFor(level: number, width = 1): number {
+  return byLevel(BALANCE.modules.greenhouse.plots, level) * width;
 }
 
 export function sayHi(state: GameState, crewId: string, now: number): Result<string> {
@@ -109,11 +138,14 @@ export function award(state: GameState, ...ids: string[]): string[] {
 
 // ---------- Time passing ----------
 
+/** Credits per hour from one Solar Farm module, with width, crew and every bonus. */
+export function solarModuleRate(state: GameState, m: ModuleState): number {
+  if (m.kind !== 'solar' || m.buildingUntil !== null) return 0;
+  return byLevel(BALANCE.modules.solar.creditsPerHour, m.level) * moduleMult(state, m) * kindMult(state, 'solar') * incidentMult(state, m);
+}
+
 export function solarRatePerHour(state: GameState): number {
-  const table = BALANCE.modules.solar.creditsPerHour;
-  return state.modules
-    .filter((m) => m.kind === 'solar' && m.buildingUntil === null)
-    .reduce((sum, m) => sum + table[Math.min(m.level, table.length) - 1], 0);
+  return state.modules.reduce((sum, m) => sum + solarModuleRate(state, m), 0);
 }
 
 export function solarCap(state: GameState): number {
@@ -150,7 +182,7 @@ export function advance(state: GameState, now: number): AdvanceResult {
       m.upgradingUntil = null;
       m.level = Math.min(BALANCE.upgrades.maxLevel, m.level + 1);
       if (m.kind === 'greenhouse') {
-        const want = BALANCE.modules.greenhouse.plots[m.level - 1];
+        const want = plotsFor(m.level, m.width);
         while (m.plots.length < want) m.plots.push(...emptyPlots(1));
       }
       stamps.push(...award(state, 'upgrade-any'));
@@ -189,15 +221,13 @@ function addCredits(state: GameState, n: number) {
 
 // ---------- Building ----------
 
+/** Tiles of this kind you have (same as unitsOf). */
 export function countOf(state: GameState, kind: ModuleKind): number {
-  return state.modules.filter((m) => m.kind === kind).length;
+  return unitsOf(state, kind);
 }
 
 export function nextBuildCost(state: GameState, kind: ModuleKind): Cargo | null {
-  const def = BALANCE.modules[kind];
-  const n = countOf(state, kind);
-  if (n >= def.maxCount) return null;
-  return def.buildCost[Math.min(n, def.buildCost.length - 1)];
+  return buildPrice(kind, unitsOf(state, kind));
 }
 
 /** Colony level needed to build the next one of this kind. */
@@ -238,8 +268,7 @@ export function build(state: GameState, kind: ModuleKind, col: number, row: numb
 }
 
 export function upgradeCost(m: ModuleState) {
-  if (m.level >= BALANCE.upgrades.maxLevel) return null;
-  return BALANCE.upgrades.cost[m.level - 1];
+  return upgradePrice(m.level, m.width || 1);
 }
 
 export function upgrade(state: GameState, moduleId: string, now: number): Result {
@@ -287,7 +316,7 @@ export function growMs(state: GameState, crop: CropId): number {
   const def = BALANCE.crops[crop];
   const first = crop === 'potato' && !state.tutorial.planted;
   const base = first ? BALANCE.crops.potato.firstGrowSeconds : def.growSeconds;
-  return Math.round(base * (first ? 1 : jobSpeed(state, 'botanist')) * SEC);
+  return Math.round((base * (first ? 1 : jobSpeed(state, 'botanist') / kindMult(state, 'greenhouse'))) * SEC);
 }
 
 export function plantAll(state: GameState, moduleId: string, crop: CropId, now: number): Result<number> {
@@ -482,10 +511,15 @@ export function cook(state: GameState, moduleId: string, recipe: RecipeId, now: 
   const needs = def.needs as Partial<Record<CropId, number>>;
   for (const c of Object.keys(needs) as CropId[]) state.pantry[c] -= needs[c] ?? 0;
   // A higher-level Galley cooks faster.
-  const speed = 1 - 0.1 * (m.level - 1);
-  m.cooking = { recipe, readyAt: now + Math.round(def.cookSeconds * speed * SEC) };
+  m.cooking = { recipe, readyAt: now + Math.round(cookMs(state, m, recipe)) };
   useMood(state, 'botanist', BALANCE.crew.moodCost.cook);
   return { ok: true };
+}
+
+/** How long a recipe takes in this Galley. Higher levels, milestones and crew make it quicker. */
+export function cookMs(state: GameState, m: ModuleState, recipe: RecipeId): number {
+  const speed = Math.max(0.3, 1 - BALANCE.modules.galley.speedPerLevel * (m.level - 1));
+  return (BALANCE.galley.recipes[recipe].cookSeconds * speed * SEC) / (kindMult(state, 'galley') * (1 + crewBonus(state, m)));
 }
 
 export function collectMeal(state: GameState, moduleId: string, now: number): Result<RecipeId> {
@@ -728,4 +762,16 @@ export function awaySummary(state: GameState, awayMs: number, buildsDone: number
     podsLanded: state.pods.filter((p) => now >= p.arrivesAt).length,
     buildsDone,
   };
+}
+
+// ---------- Crew at work (filled in by the crew systems) ----------
+
+/** Extra output from the crew working in a module (0 = none). Never negative. */
+export function crewBonus(_state: GameState, _m: ModuleState): number {
+  return 0;
+}
+
+/** A gentle incident can slow one module down for a while (1 = normal). */
+export function incidentMult(_state: GameState, _m: ModuleState): number {
+  return 1;
 }

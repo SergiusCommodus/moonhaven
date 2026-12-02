@@ -5,6 +5,7 @@
 import { now } from '../core/clock';
 import { advance, type AdvanceResult, type Result } from '../core/rules';
 import { loadGame, saveGame } from '../core/save';
+import { safeAwayMs } from '../core/economy';
 import type { GameState } from '../core/state';
 
 type Listener = () => void;
@@ -28,7 +29,10 @@ export class Store {
     const { state, isNew } = loadGame(t);
     this.state = state;
     this.isNew = isNew;
-    this.awayMs = isNew ? 0 : Math.max(0, t - state.lastTick);
+    this.awayMs = isNew ? 0 : safeAwayMs(state.lastTick, t);
+    // A huge gap (or a clock set far ahead) counts as the longest allowed time away.
+    if (!isNew && t - state.lastTick > this.awayMs) state.lastTick = t - this.awayMs;
+    state.sessions = (state.sessions || 0) + 1;
     const r = advance(this.state, t);
     this.finishedWhileAway = r.finished.length;
     this.save();
@@ -48,8 +52,13 @@ export class Store {
   }
 
   /** Let time pass. Called about once a second. */
-  tick() {
-    const r = advance(this.state, now());
+  private lastTickAt = 0;
+
+  tick(visible = true) {
+    const t = now();
+    if (visible && this.lastTickAt) this.state.playMs += Math.max(0, Math.min(5000, t - this.lastTickAt));
+    this.lastTickAt = t;
+    const r = advance(this.state, t);
     if (r.finished.length || r.stamps.length) {
       this.events.onFinished(r);
       if (r.stamps.length) this.events.onStamps(r.stamps);

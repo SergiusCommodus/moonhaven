@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../src/config/balance';
 import { createNewState, migrate } from '../src/core/state';
+import { buildPrice } from '../src/core/economy';
 import * as R from '../src/core/rules';
 
 const T0 = 1_700_000_000_000;
@@ -17,14 +18,16 @@ describe('crops', () => {
     const s = fresh();
     expect(R.plantAll(s, gh(s).id, 'potato', T0).ok).toBe(true);
     expect(gh(s).plots[0].readyAt - T0).toBe(BALANCE.crops.potato.firstGrowSeconds * SEC);
-    expect(R.harvest(s, gh(s).id, T0 + 59 * SEC).ok).toBe(false);
-    const h = R.harvest(s, gh(s).id, T0 + 60 * SEC);
+    const first = BALANCE.crops.potato.firstGrowSeconds;
+    expect(R.harvest(s, gh(s).id, T0 + (first - 1) * SEC).ok).toBe(false);
+    const h = R.harvest(s, gh(s).id, T0 + first * SEC);
     expect(h.ok).toBe(true);
     expect(s.pantry.potato).toBe(2);
     expect(h.stamps).toContain('harvest-potato');
-    R.plantAll(s, gh(s).id, 'potato', T0 + 61 * SEC);
-    const grow = gh(s).plots[0].readyAt - (T0 + 61 * SEC);
-    expect(grow).toBeGreaterThanOrEqual(BALANCE.crops.potato.growSeconds * SEC * BALANCE.crew.speed.cheery - 1);
+    R.plantAll(s, gh(s).id, 'potato', T0 + (first + 1) * SEC);
+    const grow = gh(s).plots[0].readyAt - (T0 + (first + 1) * SEC);
+    expect(grow).toBeGreaterThanOrEqual((BALANCE.crops.potato.growSeconds * SEC) / (1 + BALANCE.crew.moodBonusMax) - 1);
+    expect(grow).toBeLessThanOrEqual(BALANCE.crops.potato.growSeconds * SEC);
   });
 
   it('ready crops wait forever', () => {
@@ -64,11 +67,13 @@ describe('idle earning', () => {
 });
 
 describe('crew', () => {
-  it('cheery crew are faster, sleepy crew slower, and mood comes back', () => {
+  it('cheery crew are a little faster, sleepy crew are never slower, and mood comes back', () => {
     const s = fresh();
-    expect(R.jobSpeed(s, 'engineer')).toBe(BALANCE.crew.speed.cheery);
+    expect(R.jobSpeed(s, 'engineer')).toBeLessThan(1);
+    R.crewByJob(s, 'engineer').mood = 100;
+    expect(R.jobSpeed(s, 'engineer')).toBeCloseTo(1 / (1 + BALANCE.crew.moodBonusMax));
     R.crewByJob(s, 'engineer').mood = 10;
-    expect(R.jobSpeed(s, 'engineer')).toBe(BALANCE.crew.speed.sleepy);
+    expect(R.jobSpeed(s, 'engineer')).toBe(1);
     R.advance(s, T0 + 10 * HOUR);
     expect(R.crewByJob(s, 'engineer').mood).toBe(100);
   });
@@ -82,7 +87,7 @@ describe('building', () => {
     expect(R.build(s, 'solar', 1, 1, T0).ok).toBe(false);
     const c = s.credits;
     expect(R.build(s, 'solar', 0, 0, T0).ok).toBe(true);
-    expect(s.credits).toBe(c - BALANCE.modules.solar.buildCost[0].credits);
+    expect(s.credits).toBe(c - buildPrice('solar', 0)!.credits);
   });
 
   it('upgrades finish over time and add greenhouse plots', () => {

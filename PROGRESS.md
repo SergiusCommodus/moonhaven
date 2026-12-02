@@ -1,4 +1,31 @@
-﻿# Progress
+# Progress
+
+## LONG-PLAY RUN (December 2, 2026)
+
+### What I found at the start
+- Tests: 18 of 18 pass. The build works. The live page loads the 3D world.
+- The 3D visual run is **merged and finished** (commits 6cf47ee to 333612c on main, no open branches). So this run may hook new features into the 3D scene.
+- One config file already exists (`src/config/balance.ts`), but costs are hand-made tables, buildings stop at 4 per kind and level 5, and a sleepy crew member makes work *slower* than normal (against the new rule that mood only ever helps).
+- Earth Orders: 3 at a time, never expire, free swap. One rocket at a time with a Liftoff mini game. Mail every 6 hours. 20 stamps. 3 crew with jobs. No colony name, no analytics, no tests for offline time beyond "clock going backwards".
+
+### Today's milestones
+1. M1 Economy in one config file, cost formula, 7 day simulation, analytics stub.
+2. M2 Three order boards: Supply Desk, Rocket Window, Grand Shipment. Stamps every N orders.
+3. M3 Merge side-by-side modules (1 to 3 wide), three tiers, free move mode, save schema version 3.
+4. M4 Crew skills, mood as a bonus only, needs with a one tap fix, auto assign, fill module.
+5. M5 Gentle incidents (open game only, never in the first session, one at a time).
+6. M6 Rover expeditions with a typewriter log, a letter home and stamps.
+7. M7 Daily objectives, Care Packages (contents shown first), Moon Man visitor.
+8. M8 Holiday event framework and New Crater prestige.
+9. M9 Photo mode, FriendService, LeaderboardService, Supabase SQL files (not applied).
+10. M10 First 60 seconds.
+
+### Coordination
+- The 3D run is finished, so there is nothing to wait for. Shared 3D files I touch are listed here as I go.
+- `src/render3d/World3D.ts` and `src/render/World.ts`: the scaffold timer now reads the upgrade time from the new formula (one line each).
+
+### Milestone log (long-play run)
+- **M1 done.** All tunable numbers in `src/config/balance.ts`; formulas in `src/core/economy.ts`; `npm run simulate` plays 7 days; steady clock and safe offline time; analytics stub. Tests 18 to 28, all pass.
 
 ## FINISH REPORT: VISUAL UPGRADE RUN (December 2, 2026)
 

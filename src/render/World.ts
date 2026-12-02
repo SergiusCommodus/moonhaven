@@ -1,5 +1,6 @@
 import { Application, Container, Graphics, Rectangle, Sprite, Texture } from 'pixi.js';
 import { BALANCE } from '../config/balance';
+import { upgradePrice } from '../core/economy';
 import { CREW } from '../config/crew';
 import { isBusy, readyCount, solarCap, syncRocket } from '../core/rules';
 import type { GameState, ModuleState } from '../core/state';
@@ -771,7 +772,7 @@ export class World {
         const secs = BALANCE.modules[m.kind].buildSeconds;
         t = secs[Math.min(Math.max(0, n), secs.length - 1)] * 1000;
       } else {
-        t = BALANCE.upgrades.cost[Math.min(m.level - 1, BALANCE.upgrades.cost.length - 1)].seconds * 1000;
+        t = (upgradePrice(m.level)?.seconds ?? 60) * 1000;
       }
       t = Math.max(t, until - this.now);
       this.jobLengths.set(id, t);

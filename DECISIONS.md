@@ -70,3 +70,14 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **Rocket launches are a show you can watch, not a chore.** The trip home plays by itself after unloading: countdown, venting, ignition, liftoff, booster drop, and the camera gently follows, then settles back.
 - **The loading screen waits for the first real picture**, so the game never opens on a blank black screen.
 - **Auto quality only steps down after two slow 5-second stretches**, ignoring the first 8 seconds and one-off hitches, so a phone does not drop to Low just because it was busy at start.
+
+## Long-play run (December 2026)
+- **Costs follow one formula.** next cost = base x rate ^ owned. The brief said start at 1.07; the 7 day simulation showed buildings at 1.07 were nearly free, so Solar uses 2.3 and Greenhouse 2.4. Habitat and Galley keep 1.07 (only one of each).
+- **Levels go to 9, in three tiers** (1-3, 4-6, 7-9). Upgrade cost = 80 x 1.75 ^ (level - 1) credits per tile of width, never longer than 4 hours.
+- **Milestones count levels, not buildings.** The base has only 24 tiles, so "10, 25 and 50 of a kind" counts total levels of that kind (a 2-wide level 3 counts 6). Solar can reach 50, Greenhouse 25, so each leads at a different time.
+- **Mood only helps.** 50 mood or less = normal speed, 100 mood = 10% faster. The old "sleepy is 20% slower" rule is gone, and its test now checks the new rule.
+- **Idle cap is 10 hours** (was 12), as the research suggested.
+- **Steady clock.** While the game is open, time comes from a monotonic timer, so changing the phone clock mid-game does nothing. Coming back from the background re-reads the wall clock like a fresh start. A clock set backwards never takes anything; a huge gap counts as at most 30 days. A trusted server time can be plugged in with setTrustedTime.
+- **First potatoes grow in 20 seconds** (was 60), so the first harvest fits inside the first minute.
+- **New Crater opens at colony level 15.** The simulation reaches level 11 on day 7, so New Crater lands in week two.
+- **Analytics is a local stub** (src/services/analytics.ts): typed events, the last 200 kept on the device, logged to the console only while developing. Swap setSink for a real service later.

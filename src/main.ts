@@ -1,8 +1,9 @@
-﻿import '@fontsource/righteous';
+import '@fontsource/righteous';
 import './ui/styles.css';
 import { sfx, startMusic, wantAmbience } from './audio/sound';
 import { BALANCE } from './config/balance';
-import { now } from './core/clock';
+import { checkClock, now, resyncClock } from './core/clock';
+import { analytics } from './services/analytics';
 import * as R from './core/rules';
 import { Store } from './game/store';
 import { getGfxChoice, supportsWebGL2 } from './render/quality';
@@ -61,8 +62,12 @@ async function makeWorld(gameEl: HTMLElement, reduced: boolean, handlers: WorldH
   return createClassic(gameEl, reduced, handlers);
 }
 
+const bootAt = performance.now();
+
 async function start() {
   const store = new Store();
+  analytics.track('app_open', { sessions: store.state.sessions, isNew: store.isNew });
+  if (store.awayMs > 60_000) analytics.track('offline_return', { awayMs: store.awayMs });
   const gameEl = document.getElementById('game')!;
   const uiEl = document.getElementById('ui')!;
 
@@ -156,7 +161,8 @@ async function start() {
     ui.frame();
   });
   setInterval(() => {
-    store.tick();
+    if (checkClock()) analytics.track('error', { message: 'clock_jump' });
+    store.tick(!document.hidden);
     watchLandings();
   }, 1000);
 
@@ -166,8 +172,11 @@ async function start() {
     if (document.hidden) {
       hiddenAt = now();
       store.save();
+      analytics.track('session_end', { playMs: store.state.playMs });
     } else {
+      resyncClock();
       const away = hiddenAt ? now() - hiddenAt : 0;
+      if (away > 60_000) analytics.track('offline_return', { awayMs: away });
       store.tick();
       if (!ui.anyModalOpen) maybeWelcomeBack(ui, away, 0);
     }
@@ -192,6 +201,7 @@ async function start() {
   }
   ui.refresh();
   bootStep('Ready!', 1);
+  analytics.track('scene_loaded', { ms: Math.round(performance.now() - bootAt), renderer: driver.kind });
   const boot = document.getElementById('boot');
   if (boot) {
     boot.classList.add('gone');
@@ -216,6 +226,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
 
 start().catch((err) => {
   console.error(err);
+  analytics.track('error', { message: String(err?.message ?? err).slice(0, 200) });
   const boot = document.getElementById('boot');
   if (boot) boot.append(h('p', { class: 'boot-error' }, 'Moonhaven could not start on this browser. Try reloading.'));
 });

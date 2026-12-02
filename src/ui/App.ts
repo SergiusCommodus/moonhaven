@@ -714,7 +714,7 @@ export class UI {
           icon(ITEM_ICON[id], 'ic big'),
           h('div', { class: 'grow' },
             h('b', {}, def.name),
-            h('div', { class: 'needs' }, ...needs.map(([c, n]) => h('span', { class: `need-chip${s.pantry[c] >= n ? ' ok' : ''}` }, icon(ITEM_ICON[c], 'ic sm'), `${Math.min(s.pantry[c], n)}/${n}`)), h('span', { class: 'cost time' }, icon('clock', 'ic sm'), formatTime(def.cookSeconds * 1000 * (1 - 0.1 * (m.level - 1))))),
+            h('div', { class: 'needs' }, ...needs.map(([c, n]) => h('span', { class: `need-chip${s.pantry[c] >= n ? ' ok' : ''}` }, icon(ITEM_ICON[c], 'ic sm'), `${Math.min(s.pantry[c], n)}/${n}`)), h('span', { class: 'cost time' }, icon('clock', 'ic sm'), formatTime(R.cookMs(s, m, id)))),
           ),
           h('button', {
             class: `btn btn-small${can ? ' btn-primary' : ''}`,
@@ -784,9 +784,9 @@ export class UI {
     const next = m.level + 1;
     const gain: Record<ModuleKind, string> = {
       habitat: `Rest ${BALANCE.modules.habitat.moodPerHour[next - 1]} cheer an hour`,
-      greenhouse: `${BALANCE.modules.greenhouse.plots[next - 1]} growing spots`,
-      solar: `${BALANCE.modules.solar.creditsPerHour[next - 1]} credits an hour`,
-      galley: 'Cooks 10% faster',
+      greenhouse: `${R.plotsFor(next, m.width)} growing spots`,
+      solar: `${Math.round(BALANCE.modules.solar.creditsPerHour[next - 1] * R.moduleMult(s, m) * R.kindMult(s, 'solar'))} credits an hour`,
+      galley: `Cooks % faster`,
     };
     const afford = s.credits >= cost.credits && s.parts >= cost.parts;
     const secs = Math.round(cost.seconds * R.jobSpeed(s, 'engineer')) * 1000;
