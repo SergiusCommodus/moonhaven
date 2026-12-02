@@ -7,7 +7,7 @@ import { now } from '../core/clock';
 import * as R from '../core/rules';
 import type { ModuleState, OrderState } from '../core/state';
 import type { Store } from '../game/store';
-import type { World } from '../render/World';
+import type { WorldView as World } from '../render/view';
 import { buzz, formatNum, formatTime, h, icon, type IconName } from './dom';
 import { bump, Counter, flyTo } from './fly';
 import { Hints } from './hints';
@@ -71,7 +71,10 @@ export class UI {
   ) {
     this.root = root;
     this.buildChrome();
-    this.sheet = new Sheet(root, () => this.store.notify());
+    this.sheet = new Sheet(root, () => {
+      this.world.focus(null);
+      this.store.notify();
+    });
     this.hints = new Hints(this);
     document.addEventListener('pointerdown', () => unlockAudio(), { once: true });
     // Tiny press feedback on every button.
@@ -366,6 +369,7 @@ export class UI {
       if (r.ok) {
         this.floatText(pads.x, pads.y - 20, `+${r.value!.credits} credits  +${r.value!.parts} parts`, '#F6D27A');
         this.reward(pads, r.value!.credits, r.value!.parts);
+        this.world.launchHome();
         did = true;
       }
     }
@@ -526,6 +530,7 @@ export class UI {
       this.sheet.setTitle(title());
       return this.modulePanel(mm);
     });
+    this.world.focus(id);
     this.refresh();
   }
 

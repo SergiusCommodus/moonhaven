@@ -8,15 +8,8 @@ import { ease, Fx } from './fx';
 import { computeLayout, seeded, tileAt, tileCenter, type Layout } from './layout';
 import { C, CROP_COLOR, JOB_COLOR } from './palette';
 
-export interface WorldHandlers {
-  onModule(id: string): void;
-  onEmptyTile(col: number, row: number): void;
-  onPad(): void;
-  onRocketInFlight(): void;
-  onCrew(id: string): void;
-  onEarth(): void;
-  onPlace(col: number, row: number): void;
-}
+export type { WorldHandlers } from './view';
+import type { WorldHandlers } from './view';
 
 interface ModuleView {
   root: Container;
@@ -1318,4 +1311,10 @@ export class World {
     const y1 = Math.min(L.h, L.gridY + L.rows * L.tileH + 14);
     return { canvas, focus: { x: x0 * k, y: y0 * k, w: (x1 - x0) * k, h: (y1 - y0) * k } };
   }
+
+  /** Classic 2D has a fixed camera. */
+  focus(_moduleId: string | null) {}
+
+  /** Classic 2D shows the rocket leaving through its normal flight drawing. */
+  launchHome() {}
 }

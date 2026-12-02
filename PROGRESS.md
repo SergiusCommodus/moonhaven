@@ -1,5 +1,28 @@
 ﻿# Progress
 
+## VISUAL UPGRADE RUN (December 2, 2026), in progress
+
+### BEFORE (the look at the start of this run)
+- **Flat 2D picture** drawn with PixiJS. The base is a 5 by 5 grid seen from a fixed front-on angle. There is no camera, zoom or pan.
+- **Sky:** a painted gradient, about 130 small glowing dots for stars, a soft nebula, one shooting star every few seconds, and a small flat ringed planet. Earth is a flat disc with a painted night side that bobs slowly. It does not turn.
+- **Ground:** a purple gradient with three flat bands of hills, dots, flat crater ellipses and a few rocks. The base sits on a rounded "plaza" rectangle.
+- **Buildings:** flat vector drawings (habitat, greenhouse, solar farm, galley) with glowing dot lights, steam puffs and sparks. There is no real lighting, metal, glass or shadow. Shapes grow a little with level.
+- **Crew:** small flat astronauts that slide between free tiles, hop and wave.
+- **Rocket:** a flat drawing that arcs across the sky and drops onto the pad. It never launches from the base. Liftoff is a simple 2D canvas gauge.
+- **Effects:** sprite particles (sparkles, dust, confetti, smoke). No bloom, no shadows, no day and night.
+- **Sound:** soft code-made blips and a gentle music loop. No ambience and no rocket rumble.
+
+### PLAN: move the world view to real 3D
+- **Three.js 0.187.0**, pinned exactly (released October 30, 2026, over a month old). Loaded as its own file only when needed.
+- New folder `src/render3d/`. `World3D` gives the screens the same functions the old `World` had (positions, taps, effects, thumbnails, postcard picture), so menus, saves and rules do not change.
+- The old 2D view stays as **Classic 2D**. It is picked automatically when WebGL 2 is missing, and anyone can choose it in Settings.
+- The Moon ground curves away like a small planet, so the camera can look down on the base and still see Earth and the sky.
+- Everything is built in code: models from simple shapes, textures painted on canvases. The only outside images are NASA Earth pictures (see CREDITS.md).
+- **Quality levels** (High, Medium, Low) set shadows, glow (bloom), star count, particles and sharpness. Auto mode starts from the device and steps down if frames drop.
+
+### Milestone log
+- **V1 World, V2 Sky, V3 Buildings (done):** 3D Moon with hills, craters and dust texture; low sun with long shadows and a 12-minute day/night cycle; pinch zoom, drag pan, twist to turn, tap to select. Sky with twinkling stars, Milky Way, NASA Earth with clouds, city lights and blue glow, a ringed planet and two far planets, shooting stars and satellites. Buildings in 3D with glass domes, chrome, bolts, lit windows, beacons, sun-tracking solar panels, spinning drill, pulsing grow lights, steam. Build animation with scaffolding, sparks, then a bouncy settle and a dust puff. Rocket landing with retro burn and dust, rover drive-over, and the launch home (countdown, venting, ignition, smoke column, camera shake and follow, booster drop). Tests pass (18), no console errors.
+
 ## 24-HOUR POLISH REPORT (December 2, 2026)
 
 **Live:** https://sergiuscommodus.github.io/moonhaven/
@@ -114,3 +137,4 @@ Bugs found and fixed:
 - Galley: cook Moon Fries, Crater Salad, Strawberry Shortcake, Starlight Pie. Serve to cheer up the whole crew, or sell.
 - 4th crop: Starlight Pumpkins (12 hours), unlocked at Greenhouse level 2.
 - Collection Book: 15 stamps to earn.
+

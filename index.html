@@ -13,11 +13,132 @@
     <meta name="apple-mobile-web-app-title" content="Moonhaven" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>Moonhaven</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #0b0a1f;
+        color: #fff6e6;
+      }
+      #boot {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        overflow: hidden;
+        font-family: system-ui, sans-serif;
+        background: radial-gradient(ellipse at 50% 125%, #d2558e 0%, #3a1f5c 38%, #0b0a1f 72%);
+        transition: opacity 0.6s ease;
+      }
+      #boot.gone {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #boot .stars {
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(1.5px 1.5px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 72% 12%, #fff 50%, transparent 51%),
+          radial-gradient(1.5px 1.5px at 85% 40%, #ffe9c4 50%, transparent 51%), radial-gradient(1px 1px at 30% 55%, #fff 50%, transparent 51%),
+          radial-gradient(1px 1px at 55% 28%, #cfe8ff 50%, transparent 51%), radial-gradient(1.5px 1.5px at 20% 80%, #fff 50%, transparent 51%),
+          radial-gradient(1px 1px at 92% 75%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 42% 8%, #fff 50%, transparent 51%);
+        animation: boot-tw 3s ease-in-out infinite alternate;
+      }
+      @keyframes boot-tw {
+        to {
+          opacity: 0.55;
+        }
+      }
+      .boot-rocket {
+        width: 64px;
+        height: 132px;
+        position: relative;
+        animation: boot-hover 1.6s ease-in-out infinite;
+      }
+      .boot-rocket svg {
+        width: 64px;
+        height: 132px;
+        overflow: visible;
+      }
+      .boot-flame {
+        transform-origin: 32px 104px;
+        animation: boot-flick 0.12s linear infinite alternate;
+      }
+      @keyframes boot-flick {
+        to {
+          transform: scaleY(1.25) scaleX(0.9);
+        }
+      }
+      @keyframes boot-hover {
+        50% {
+          transform: translateY(-10px);
+        }
+      }
+      .boot-title {
+        font-size: 40px;
+        letter-spacing: 2px;
+        font-weight: 700;
+      }
+      .boot-bar {
+        width: 180px;
+        height: 8px;
+        border-radius: 8px;
+        background: rgba(255, 255, 255, 0.14);
+        overflow: hidden;
+      }
+      .boot-bar i {
+        display: block;
+        height: 100%;
+        width: calc(var(--boot-p, 0.15) * 100%);
+        border-radius: 8px;
+        background: linear-gradient(90deg, #f6d27a, #e8476f);
+        transition: width 0.4s ease;
+      }
+      #boot-step {
+        font-size: 14px;
+        opacity: 0.8;
+        min-height: 18px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-rocket,
+        .boot-flame,
+        #boot .stars {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="boot">
-      <div class="boot-moon"></div>
+      <div class="stars"></div>
+      <div class="boot-rocket" aria-hidden="true">
+        <svg viewBox="0 0 64 132">
+          <defs>
+            <linearGradient id="bb" x1="0" x2="1">
+              <stop offset="0" stop-color="#b9b3c9" />
+              <stop offset="0.35" stop-color="#ffffff" />
+              <stop offset="1" stop-color="#8d86a3" />
+            </linearGradient>
+            <radialGradient id="bf" cx="0.5" cy="0.2" r="0.8">
+              <stop offset="0" stop-color="#fff6d0" />
+              <stop offset="0.45" stop-color="#ffb347" />
+              <stop offset="1" stop-color="#e8476f" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <path class="boot-flame" d="M22 100 Q32 140 42 100 Z" fill="url(#bf)" />
+          <path d="M14 78 L4 104 L20 96 Z M50 78 L60 104 L44 96 Z" fill="#e8476f" />
+          <path d="M32 4 C48 22 50 56 46 96 L18 96 C14 56 16 22 32 4 Z" fill="url(#bb)" />
+          <path d="M32 4 C40 13 44 24 45 34 L19 34 C20 24 24 13 32 4 Z" fill="#e8476f" />
+          <circle cx="32" cy="54" r="8" fill="#2a8f8a" stroke="#d99a2b" stroke-width="3" />
+          <path d="M22 96 L42 96 L38 102 L26 102 Z" fill="#4a4560" />
+        </svg>
+      </div>
       <div class="boot-title">Moonhaven</div>
+      <div class="boot-bar"><i></i></div>
+      <div id="boot-step">Fueling up…</div>
     </div>
     <div id="game"></div>
     <div id="ui"></div>

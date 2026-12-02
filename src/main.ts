@@ -1,12 +1,12 @@
 ﻿import '@fontsource/righteous';
 import './ui/styles.css';
-import { Application } from 'pixi.js';
-import { sfx, startMusic } from './audio/sound';
+import { sfx, startMusic, wantAmbience } from './audio/sound';
 import { BALANCE } from './config/balance';
 import { now } from './core/clock';
 import * as R from './core/rules';
 import { Store } from './game/store';
-import { World } from './render/World';
+import { getGfxChoice, supportsWebGL2 } from './render/quality';
+import type { WorldDriver, WorldHandlers } from './render/view';
 import { feed } from './services/launches';
 import { UI } from './ui/App';
 import { openDevPanel } from './ui/dev';
@@ -37,30 +37,41 @@ function safeAreas() {
   return { top, bottom };
 }
 
+function bootStep(text: string, pct: number) {
+  const el = document.getElementById('boot-step');
+  if (el) el.textContent = text;
+  document.getElementById('boot')?.style.setProperty('--boot-p', String(pct));
+}
+
+async function makeWorld(gameEl: HTMLElement, reduced: boolean, handlers: WorldHandlers): Promise<WorldDriver> {
+  const choice = getGfxChoice();
+  if (choice !== 'classic' && supportsWebGL2()) {
+    try {
+      bootStep('Building the Moon…', 0.4);
+      const { createWorld3D } = await import('./render3d');
+      bootStep('Lighting the base…', 0.75);
+      return createWorld3D(gameEl, reduced, handlers);
+    } catch (err) {
+      console.warn('3D could not start, using Classic 2D', err);
+      gameEl.replaceChildren();
+    }
+  }
+  bootStep('Drawing the base…', 0.6);
+  const { createClassic } = await import('./render/classic');
+  return createClassic(gameEl, reduced, handlers);
+}
+
 async function start() {
   const store = new Store();
   const gameEl = document.getElementById('game')!;
   const uiEl = document.getElementById('ui')!;
-  const app = new Application();
-  await app.init({
-    width: window.innerWidth,
-    height: window.innerHeight,
-    background: 0x0b0a1f,
-    antialias: true,
-    resolution: Math.min(window.devicePixelRatio || 1, 2),
-    autoDensity: true,
-    powerPreference: 'low-power',
-  });
-  gameEl.append(app.canvas);
 
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   document.documentElement.classList.toggle('reduced', motion.matches);
-  // A steady 60 at most (less work for phones), 30 when motion is reduced since little moves.
-  app.ticker.maxFPS = motion.matches ? 30 : 60;
 
   // eslint-disable-next-line prefer-const
   let ui: UI;
-  const world = new World(app, motion.matches, {
+  const driver = await makeWorld(gameEl, motion.matches, {
     onModule: (id) => ui.tapModule(id),
     onEmptyTile: () => ui.tapEmptyTile(),
     onPad: () => ui.tapPad(),
@@ -69,18 +80,22 @@ async function start() {
     onEarth: () => ui.tapEarth(),
     onPlace: (c, r) => ui.place(c, r),
   });
+  const world = driver.world;
+  document.documentElement.dataset.world = driver.kind;
+  // A steady 60 at most (less work for phones), 30 when motion is reduced since little moves.
+  driver.setMaxFps(motion.matches ? 30 : 60);
   ui = new UI(uiEl, store, world, () => openDevPanel(ui));
 
   motion.addEventListener?.('change', () => {
     world.setReducedMotion(motion.matches);
     document.documentElement.classList.toggle('reduced', motion.matches);
-    app.ticker.maxFPS = motion.matches ? 30 : 60;
+    driver.setMaxFps(motion.matches ? 30 : 60);
   });
 
   const resize = () => {
     const w = window.innerWidth;
     const hh = window.innerHeight;
-    app.renderer.resize(w, hh);
+    driver.resizeCanvas(w, hh);
     const sa = safeAreas();
     world.resize(w, hh, sa.top, sa.bottom);
     document.documentElement.style.setProperty('--hud-top', `${sa.top}px`);
@@ -136,8 +151,8 @@ async function start() {
   };
 
   store.subscribe(() => ui.refresh());
-  app.ticker.add(() => {
-    world.update(store.state, now(), app.ticker.deltaMS);
+  driver.start((dt) => {
+    world.update(store.state, now(), dt);
     ui.frame();
   });
   setInterval(() => {
@@ -159,8 +174,20 @@ async function start() {
   });
   window.addEventListener('pagehide', () => store.save());
 
-  document.addEventListener('pointerdown', () => startMusic(), { once: true });
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      startMusic();
+      if (driver.kind === '3d') wantAmbience();
+    },
+    { once: true },
+  );
+  // A soft click on every button.
+  uiEl.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest?.('button')) sfx.click();
+  });
   ui.refresh();
+  bootStep('Ready!', 1);
   const boot = document.getElementById('boot');
   if (boot) {
     boot.classList.add('gone');

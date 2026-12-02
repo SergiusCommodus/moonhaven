@@ -50,3 +50,16 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **Buzz**: tiny vibrations on Android phones; it can be turned off. iPhones ignore web vibration.
 - **No background blur** behind popups (it is slow on phones).
 - **Privacy**: no accounts, no tracking. Everything stays on the device.
+
+## Visual upgrade: what cozy builders taught us (December 2026)
+1. **One low, warm sun and long soft shadows** (Islanders, Townscaper). A single light at a low angle gives every shape a bright side, a shadow side and a long shadow. That reads as "real" more than any amount of texture. Moonhaven uses one low golden sun with soft shadow maps and a cool purple fill from the sky.
+2. **A small, readable palette with warm against cool** (Townscaper, Islanders). Few colors, high harmony. Warm light (gold, cream, window glow) against cool shadow (night blue, purple). Our brand colors stay the paint: purple, gold, teal, rose on cream and chrome.
+3. **A fixed, friendly camera angle with a little freedom** (Fallout Shelter, Islanders). The camera looks down at a comfortable slant, can zoom and drift a little, but never gets lost. Moonhaven allows pinch zoom, drag pan and a small turn, then gently keeps the base in view.
+4. **Constant tiny motion, never busy** (Townscaper, Planet Crafter). Things breathe: lights pulse, panels turn to the sun, steam puffs, people stroll, stars twinkle. Each motion is slow and small, so the whole scene feels alive but calm.
+5. **Light tells the story at night** (Planet Crafter, Fallout Shelter). Glowing windows, beacons and grow lights make the base feel lived in and warm against a big dark sky. Moonhaven has a slow day and night cycle where night is the cozy time, not the scary time: windows glow, bloom softens the lights, Earth's cities sparkle.
+
+## Visual upgrade: choices
+- **Three.js 0.187.0** (pinned exactly) draws the 3D world. The screens (panels, buttons, text) are unchanged web elements on top.
+- **Little-planet ground**: the Moon ground curves away beyond the base. This lets the camera look down at the base and still show the horizon, Earth and the sky on a phone.
+- **Real Earth pictures from NASA** (public domain): Blue Marble for the day side and City Lights for the night side. Clouds are painted in code. Nothing else comes from outside. See CREDITS.md.
+- **Classic 2D stays** as a backup for weak or old devices. It is chosen automatically when WebGL 2 is missing.

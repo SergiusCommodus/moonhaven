@@ -41,7 +41,17 @@ export function setMuted(m: boolean) {
   muted = m;
   storage.set(MUTE_KEY, m ? '1' : '0');
   if (m && ctx) void ctx.suspend().catch(() => {});
-  if (!m) unlockAudio();
+  if (!m) {
+    unlockAudio();
+    if (ambienceWanted) startAmbience();
+  }
+}
+
+/** Set once the game asked for ambience, so unmuting brings it back. */
+let ambienceWanted = false;
+export function wantAmbience() {
+  ambienceWanted = true;
+  startAmbience();
 }
 
 function tone(freq: number, start: number, dur: number, opts: { type?: OscillatorType; gain?: number; slideTo?: number } = {}) {
@@ -86,6 +96,19 @@ function noise(start: number, dur: number, gain: number, from: number, to: numbe
 
 export const sfx = {
   tap: () => tone(660, 0, 0.08, { type: 'triangle', gain: 0.07 }),
+  /** A soft mechanical click for buttons. */
+  click: () => {
+    tone(1800, 0, 0.025, { type: 'square', gain: 0.018 });
+    tone(900, 0.012, 0.04, { type: 'sine', gain: 0.03 });
+  },
+  /** Countdown beep (higher on the last one). */
+  beep: (last = false) => tone(last ? 1320 : 880, 0, last ? 0.35 : 0.14, { type: 'sine', gain: 0.08 }),
+  vent: () => noise(0, 1.2, 0.06, 4000, 900),
+  /** Separation thunk. */
+  thunk: () => {
+    tone(140, 0, 0.25, { type: 'sine', gain: 0.12, slideTo: 70 });
+    noise(0, 0.3, 0.05, 2000, 300);
+  },
   open: () => tone(523, 0, 0.12, { type: 'sine', gain: 0.09, slideTo: 659 }),
   plant: () => {
     tone(392, 0, 0.12, { type: 'triangle', gain: 0.12 });
@@ -214,6 +237,124 @@ function stopMusic() {
     musicBus = null;
     setTimeout(() => old.disconnect(), 1500);
   }
+}
+
+// ---------- Ambience: the colony's soft background hum ----------
+// A low machine hum plus the gentle "wind" of the air system, always very quiet.
+
+let ambBus: GainNode | null = null;
+
+function loopNoise(a: AudioContext, seconds: number) {
+  const len = Math.floor(a.sampleRate * seconds);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    // Brown-ish noise: softer than white noise.
+    last = (last + (Math.random() * 2 - 1) * 0.02) * 0.995;
+    d[i] = last * 3.5;
+  }
+  const src = a.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  return src;
+}
+
+/** Starts the ambience (after a tap). Follows the sound switch. */
+export function startAmbience() {
+  const a = audio();
+  if (!a || !master || ambBus) return;
+  ambBus = a.createGain();
+  ambBus.gain.value = 0.0001;
+  ambBus.connect(master);
+  ambBus.gain.setTargetAtTime(1, a.currentTime, 2);
+  // Hum: two low, slightly detuned tones through a soft filter.
+  const hum = a.createBiquadFilter();
+  hum.type = 'lowpass';
+  hum.frequency.value = 180;
+  const hg = a.createGain();
+  hg.gain.value = 0.035;
+  hum.connect(hg).connect(ambBus);
+  for (const f of [55, 55.6, 110.3]) {
+    const o = a.createOscillator();
+    o.type = f > 100 ? 'sine' : 'triangle';
+    o.frequency.value = f;
+    const g = a.createGain();
+    g.gain.value = f > 100 ? 0.25 : 0.6;
+    o.connect(g).connect(hum);
+    o.start();
+  }
+  // Air system: filtered noise that slowly breathes.
+  const n = loopNoise(a, 4);
+  const bp = a.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.value = 500;
+  bp.Q.value = 0.6;
+  const wg = a.createGain();
+  wg.gain.value = 0.05;
+  const lfo = a.createOscillator();
+  lfo.frequency.value = 0.07;
+  const lg = a.createGain();
+  lg.gain.value = 0.03;
+  lfo.connect(lg).connect(wg.gain);
+  const lfo2 = a.createOscillator();
+  lfo2.frequency.value = 0.05;
+  const lg2 = a.createGain();
+  lg2.gain.value = 220;
+  lfo2.connect(lg2).connect(bp.frequency);
+  n.connect(bp).connect(wg).connect(ambBus);
+  n.start();
+  lfo.start();
+  lfo2.start();
+}
+
+/** A rocket rumble that you can turn up as the engine roars. */
+export function rocketRumble() {
+  const a = audio();
+  if (!a || !master) return { set: (_v: number) => {}, stop: () => {} };
+  const g = a.createGain();
+  g.gain.value = 0.0001;
+  g.connect(master);
+  const n = loopNoise(a, 3);
+  const lp = a.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 200;
+  n.connect(lp).connect(g);
+  const o = a.createOscillator();
+  o.type = 'sawtooth';
+  o.frequency.value = 38;
+  const og = a.createGain();
+  og.gain.value = 0.12;
+  const olp = a.createBiquadFilter();
+  olp.type = 'lowpass';
+  olp.frequency.value = 120;
+  o.connect(olp).connect(og).connect(g);
+  n.start();
+  o.start();
+  let stopped = false;
+  return {
+    set(v: number) {
+      if (stopped) return;
+      const t = a.currentTime;
+      g.gain.setTargetAtTime(Math.max(0.0001, v * 0.55), t, 0.15);
+      lp.frequency.setTargetAtTime(160 + v * 900, t, 0.2);
+      o.frequency.setTargetAtTime(34 + v * 20, t, 0.2);
+    },
+    stop() {
+      if (stopped) return;
+      stopped = true;
+      g.gain.setTargetAtTime(0.0001, a.currentTime, 0.6);
+      setTimeout(() => {
+        try {
+          n.stop();
+          o.stop();
+          g.disconnect();
+        } catch {
+          /* already stopped */
+        }
+      }, 3000);
+    },
+  };
 }
 
 /** A continuous engine hum for the Liftoff mini game. */

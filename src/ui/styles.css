@@ -79,44 +79,57 @@ b {
   pointer-events: auto;
 }
 
-/* ---------- Boot ---------- */
-#boot {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  background: radial-gradient(ellipse at 50% 120%, #d2558e 0%, #3a1f5c 35%, var(--night) 70%);
-  transition: opacity 0.5s ease;
-}
-#boot.gone {
-  opacity: 0;
-  pointer-events: none;
-}
-.boot-moon {
-  width: 72px;
-  height: 72px;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: inset -18px -6px 0 0 #b07a1c, 0 0 40px rgba(217, 154, 43, 0.5);
-  animation: boot-float 2s ease-in-out infinite;
-}
-@keyframes boot-float {
-  50% {
-    transform: translateY(-8px);
-  }
-}
+/* ---------- Boot (main styles live in index.html so they show before the code loads) ---------- */
 .boot-title {
   font-family: var(--head);
-  font-size: 40px;
-  letter-spacing: 2px;
 }
 .boot-error {
   max-width: 280px;
   text-align: center;
+}
+
+/* ---------- 3D world overlays ---------- */
+#game canvas.screen-fx {
+  pointer-events: none;
+  z-index: 1;
+}
+.launch-count {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 30%;
+  text-align: center;
+  font-family: var(--head);
+  font-size: 72px;
+  color: #fff3d6;
+  text-shadow: 0 0 24px rgba(255, 170, 80, 0.9), 0 4px 0 rgba(60, 20, 60, 0.6);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+}
+.launch-count.show.go {
+  animation: count-pop 0.95s ease-out forwards;
+}
+@keyframes count-pop {
+  0% {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+.reduced .launch-count.show.go {
+  animation: none;
+  opacity: 1;
 }
 
 /* ---------- Icons ---------- */
