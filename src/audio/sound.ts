@@ -113,7 +113,108 @@ export const sfx = {
     tone(587, 0, 0.1, { type: 'sine', gain: 0.09 });
     tone(784, 0.09, 0.14, { type: 'sine', gain: 0.09 });
   },
+  pop: () => {
+    tone(880, 0, 0.1, { type: 'sine', gain: 0.08, slideTo: 1320 });
+    tone(1320, 0.08, 0.14, { type: 'triangle', gain: 0.05 });
+  },
+  mail: () => [784, 659, 988].forEach((f, i) => tone(f, i * 0.11, 0.3, { type: 'triangle', gain: 0.09 })),
+  levelUp: () => {
+    [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.1, 0.35, { type: 'triangle', gain: 0.11 }));
+    [1047, 1319, 1568].forEach((f) => tone(f, 0.45, 0.9, { type: 'sine', gain: 0.07 }));
+    noise(0.4, 0.6, 0.04, 6000, 1500);
+  },
 };
+
+// ---------- Gentle background music ----------
+// A slow, dreamy chord loop made of soft sine pads and a sparse twinkly melody.
+
+const MUSIC_KEY = 'moonhaven.music';
+let musicOn = storage.get(MUSIC_KEY) !== '0';
+let musicTimer = 0;
+let musicBus: GainNode | null = null;
+let musicStep = 0;
+
+const CHORDS = [
+  [261.6, 329.6, 392.0, 493.9], // Cmaj7
+  [220.0, 261.6, 329.6, 392.0], // Am7
+  [174.6, 220.0, 261.6, 329.6], // Fmaj7
+  [196.0, 246.9, 293.7, 349.2], // G7
+];
+const SCALE = [523.3, 587.3, 659.3, 784.0, 880.0, 1046.5];
+
+function pad(a: AudioContext, bus: GainNode, freq: number, t0: number, dur: number, gain: number) {
+  const osc = a.createOscillator();
+  const g = a.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = freq;
+  osc.detune.value = (Math.random() - 0.5) * 8;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(gain, t0 + dur * 0.35);
+  g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g).connect(bus);
+  osc.start(t0);
+  osc.stop(t0 + dur + 0.1);
+}
+
+function musicBar() {
+  const a = audio();
+  if (!a || !master || !musicOn || document.hidden) return;
+  if (!musicBus) {
+    musicBus = a.createGain();
+    musicBus.gain.value = 0.35;
+    musicBus.connect(master);
+  }
+  const bar = 4.8;
+  const t0 = a.currentTime + 0.05;
+  const chord = CHORDS[musicStep % CHORDS.length];
+  chord.forEach((f) => pad(a, musicBus!, f / 2, t0, bar + 1.2, 0.05));
+  // A few soft twinkles over the top.
+  const notes = 2 + Math.floor(Math.random() * 3);
+  for (let i = 0; i < notes; i++) {
+    const f = SCALE[Math.floor(Math.random() * SCALE.length)];
+    const at = t0 + 0.4 + Math.random() * (bar - 1);
+    const osc = a.createOscillator();
+    const g = a.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(0.035, at + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + 1.4);
+    osc.connect(g).connect(musicBus);
+    osc.start(at);
+    osc.stop(at + 1.5);
+  }
+  musicStep++;
+}
+
+export function isMusicOn() {
+  return musicOn;
+}
+
+export function setMusic(on: boolean) {
+  musicOn = on;
+  storage.set(MUSIC_KEY, on ? '1' : '0');
+  if (on) startMusic();
+  else stopMusic();
+}
+
+/** Starts the music loop (only after a tap, so phones allow it). */
+export function startMusic() {
+  if (!musicOn || musicTimer) return;
+  musicBar();
+  musicTimer = window.setInterval(musicBar, 4800);
+}
+
+function stopMusic() {
+  clearInterval(musicTimer);
+  musicTimer = 0;
+  if (musicBus && ctx) {
+    musicBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3);
+    const old = musicBus;
+    musicBus = null;
+    setTimeout(() => old.disconnect(), 1500);
+  }
+}
 
 /** A continuous engine hum for the Liftoff mini game. */
 export function engineHum() {

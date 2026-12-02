@@ -1,7 +1,7 @@
-{
+﻿{
   "name": "moonhaven",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "description": "A cozy retro 1950s Moon colony game for the web.",
   "scripts": {

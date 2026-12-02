@@ -3,9 +3,10 @@
  * No drawing, no browser APIs, so they are easy to test and reuse.
  * Every function takes `now` (ms) so time is fully under control.
  */
-import { BALANCE, CROP_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
+import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
+import { GIVERS, LETTERS } from '../config/earth';
 import { CREW, type Job } from '../config/crew';
-import { emptyPlots, makeModule, type Cargo, type GameState, type ModuleState } from './state';
+import { emptyPlots, levelForXp, makeModule, xpForLevel, type Cargo, type GameState, type ModuleState, type OrderItem, type OrderState } from './state';
 
 const SEC = 1000;
 const HOUR_MS = 3600 * SEC;
@@ -153,10 +154,12 @@ export function advance(state: GameState, now: number): AdvanceResult {
         while (m.plots.length < want) m.plots.push(...emptyPlots(1));
       }
       stamps.push(...award(state, 'upgrade-any'));
+      stamps.push(...gainXp(state, BALANCE.xp.upgrade * m.level));
       if (m.level >= BALANCE.upgrades.maxLevel) stamps.push(...award(state, 'max-level'));
     }
   }
   stepTime(state, now);
+  ensureOrders(state, now);
   return { stamps, finished };
 }
 
@@ -197,6 +200,12 @@ export function nextBuildCost(state: GameState, kind: ModuleKind): Cargo | null 
   return def.buildCost[Math.min(n, def.buildCost.length - 1)];
 }
 
+/** Colony level needed to build the next one of this kind. */
+export function buildUnlockLevel(state: GameState, kind: ModuleKind): number {
+  const t = BALANCE.modules[kind].unlockLevel as readonly number[];
+  return t[Math.min(countOf(state, kind), t.length - 1)];
+}
+
 export function isTileFree(state: GameState, col: number, row: number): boolean {
   const { cols, rows, pad } = BALANCE.grid;
   if (col < 0 || row < 0 || col >= cols || row >= rows) return false;
@@ -208,6 +217,8 @@ export function build(state: GameState, kind: ModuleKind, col: number, row: numb
   const cost = nextBuildCost(state, kind);
   if (!cost) return fail(`You have all the ${BALANCE.modules[kind].name}s you can build.`);
   if (!isTileFree(state, col, row)) return fail('That spot is taken.');
+  const need = buildUnlockLevel(state, kind);
+  if (state.level < need) return fail(`Reach colony level ${need} to build another ${BALANCE.modules[kind].name}.`);
   if (state.credits < cost.credits || state.parts < cost.parts) return fail(needText(state, cost));
   advance(state, now);
   state.credits -= cost.credits;
@@ -222,6 +233,7 @@ export function build(state: GameState, kind: ModuleKind, col: number, row: numb
   if (kind === 'solar') stamps.push(...award(state, 'build-solar'));
   if (kind === 'greenhouse') stamps.push(...award(state, 'build-greenhouse'));
   if (kind === 'galley') stamps.push(...award(state, 'build-galley'));
+  stamps.push(...gainXp(state, BALANCE.xp.build));
   return { ok: true, value: m, stamps };
 }
 
@@ -259,8 +271,16 @@ export function isBusy(m: ModuleState, now: number): boolean {
 
 // ---------- Crops ----------
 
-export function cropUnlocked(m: ModuleState, crop: CropId): boolean {
-  return m.level >= BALANCE.crops[crop].unlockGreenhouseLevel;
+export function cropUnlocked(state: GameState, m: ModuleState, crop: CropId): boolean {
+  return m.level >= BALANCE.crops[crop].unlockGreenhouseLevel && state.level >= BALANCE.crops[crop].unlockLevel;
+}
+
+/** Plain words for what is needed to grow a crop, or null if it can be grown. */
+export function cropLockText(state: GameState, m: ModuleState, crop: CropId): string | null {
+  const def = BALANCE.crops[crop];
+  if (state.level < def.unlockLevel) return `Colony level ${def.unlockLevel}`;
+  if (m.level < def.unlockGreenhouseLevel) return `Greenhouse level ${def.unlockGreenhouseLevel}`;
+  return null;
 }
 
 export function growMs(state: GameState, crop: CropId): number {
@@ -274,7 +294,8 @@ export function plantAll(state: GameState, moduleId: string, crop: CropId, now: 
   const m = state.modules.find((x) => x.id === moduleId);
   if (!m || m.kind !== 'greenhouse') return fail('Not a greenhouse.');
   if (m.buildingUntil !== null && now < m.buildingUntil) return fail('Still being built.');
-  if (!cropUnlocked(m, crop)) return fail(`Upgrade this Greenhouse to level ${BALANCE.crops[crop].unlockGreenhouseLevel} first.`);
+  const lock = cropLockText(state, m, crop);
+  if (lock) return fail(`Needs ${lock}.`);
   const free = m.plots.filter((p) => p.crop === null);
   if (free.length === 0) return fail('Every spot is growing something.');
   advance(state, now);
@@ -305,6 +326,7 @@ export function harvest(state: GameState, moduleId: string, now: number): Result
       state.pantry[crop] += 1;
       state.stats.harvested[crop] += 1;
       stamps.push(...award(state, `harvest-${crop}`));
+      stamps.push(...gainXp(state, BALANCE.crops[crop].xp));
       p.crop = null;
       p.plantedAt = 0;
       p.readyAt = 0;
@@ -397,6 +419,7 @@ export function unloadRocket(state: GameState, now: number): Result<Cargo> {
   state.tutorial.unloaded = true;
   const stamps = award(state, 'rocket-landed');
   if (state.stats.rocketsLanded >= 10) stamps.push(...award(state, 'rockets-10'));
+  stamps.push(...gainXp(state, BALANCE.xp.rocket));
   return { ok: true, value: cargo, stamps };
 }
 
@@ -473,7 +496,7 @@ export function collectMeal(state: GameState, moduleId: string, now: number): Re
   state.meals[r] += 1;
   state.stats.cooked[r] += 1;
   m.cooking = null;
-  return { ok: true, value: r, stamps: award(state, 'meal-cooked') };
+  return { ok: true, value: r, stamps: [...award(state, 'meal-cooked'), ...gainXp(state, BALANCE.xp.cook)] };
 }
 
 export function serveMeal(state: GameState, recipe: RecipeId): Result {
@@ -489,6 +512,197 @@ export function sellMeal(state: GameState, recipe: RecipeId): Result<number> {
   const price = BALANCE.galley.recipes[recipe].sellPrice;
   addCredits(state, price);
   return { ok: true, value: price };
+}
+
+// ---------- Colony level ----------
+
+/** Add colony XP. Reaching a level gives a small gift and is queued for a celebration. */
+export function gainXp(state: GameState, n: number): string[] {
+  if (n <= 0) return [];
+  state.xp += n;
+  const stamps: string[] = [];
+  const target = levelForXp(state.xp);
+  while (state.level < target) {
+    state.level += 1;
+    const r = BALANCE.levels.reward;
+    addCredits(state, r.credits * state.level);
+    state.parts += r.parts * state.level;
+    state.pendingLevelUps.push(state.level);
+    if (state.level >= 5) stamps.push(...award(state, 'level-5'));
+    if (state.level >= 10) stamps.push(...award(state, 'level-10'));
+  }
+  return stamps;
+}
+
+/** Share of the way to the next level, 0 to 1. */
+export function levelProgress(state: GameState): { into: number; need: number; frac: number } {
+  const a = xpForLevel(state.level);
+  const b = xpForLevel(state.level + 1);
+  const into = state.xp - a;
+  const need = b - a;
+  return { into, need, frac: need > 0 ? Math.max(0, Math.min(1, into / need)) : 1 };
+}
+
+export function levelReward(level: number): Cargo {
+  return { credits: BALANCE.levels.reward.credits * level, parts: BALANCE.levels.reward.parts * level };
+}
+
+/** What opens up at a level, in plain words. */
+export function unlocksAt(level: number): string[] {
+  const out: string[] = [];
+  for (const c of CROP_IDS) if (BALANCE.crops[c].unlockLevel === level) out.push(BALANCE.crops[c].name);
+  for (const k of Object.keys(BALANCE.modules) as ModuleKind[]) {
+    const t = BALANCE.modules[k].unlockLevel as readonly number[];
+    t.forEach((l, i) => {
+      if (l === level && l > 1) out.push(i === 0 ? `The ${BALANCE.modules[k].name}` : `${ordinal(i + 1)} ${BALANCE.modules[k].name}`);
+    });
+  }
+  return out;
+}
+
+function ordinal(n: number) {
+  return ['', 'First', 'Second', 'Third', 'Fourth', 'Fifth'][n] ?? `#${n}`;
+}
+
+export function takeLevelUp(state: GameState): number | null {
+  return state.pendingLevelUps.shift() ?? null;
+}
+
+// ---------- Earth orders ----------
+
+function rng(seed: number) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function itemPrice(it: { kind: 'crop' | 'meal'; id: string }): number {
+  return it.kind === 'crop' ? BALANCE.crops[it.id as CropId].sellPrice : BALANCE.galley.recipes[it.id as RecipeId].sellPrice;
+}
+
+export function itemName(it: { kind: 'crop' | 'meal'; id: string }, short = true): string {
+  if (it.kind === 'crop') return short ? BALANCE.crops[it.id as CropId].short : BALANCE.crops[it.id as CropId].name;
+  return BALANCE.galley.recipes[it.id as RecipeId].name;
+}
+
+function makeOrder(state: GameState, readyAt: number): OrderState {
+  const id = `o${state.nextId++}`;
+  const r = rng(state.nextId * 7919 + state.stats.ordersFilled * 31);
+  // The very first order is small and easy: it matches the first harvest.
+  if (state.stats.ordersFilled === 0 && !state.orders.some((o) => o.items.some((i) => i.id === 'potato'))) {
+    return { id, items: [{ kind: 'crop', id: 'potato', qty: 2 }], credits: 30, parts: 1, xp: 5, giver: 0, readyAt };
+  }
+  const gh = state.modules.filter((m) => m.kind === 'greenhouse');
+  const crops = CROP_IDS.filter((c) => state.level >= BALANCE.crops[c].unlockLevel && gh.some((m) => m.level >= BALANCE.crops[c].unlockGreenhouseLevel));
+  const hasGalley = state.modules.some((m) => m.kind === 'galley');
+  const meals = hasGalley
+    ? RECIPE_IDS.filter((rid) => Object.keys(BALANCE.galley.recipes[rid].needs).every((c) => crops.includes(c as CropId)))
+    : [];
+  const pool: { kind: 'crop' | 'meal'; id: CropId | RecipeId }[] = [
+    ...crops.map((c) => ({ kind: 'crop' as const, id: c })),
+    ...meals.map((m) => ({ kind: 'meal' as const, id: m })),
+  ];
+  const n = pool.length > 1 && r() < 0.4 ? 2 : 1;
+  const items: OrderItem[] = [];
+  for (let i = 0; i < n; i++) {
+    const left = pool.filter((p) => !items.some((x) => x.id === p.id));
+    // Favor newer, pricier things a little as the colony grows.
+    const pick = left[Math.min(left.length - 1, Math.floor(Math.pow(r(), 0.8) * left.length))];
+    const price = itemPrice(pick);
+    let qty: number;
+    if (pick.kind === 'meal') qty = 1;
+    else if (price < 20) qty = 2 + Math.floor(r() * (3 + state.level / 2));
+    else if (price < 60) qty = 1 + Math.floor(r() * 3);
+    else qty = 1 + Math.floor(r() * 2);
+    items.push({ kind: pick.kind, id: pick.id, qty });
+  }
+  const value = items.reduce((v, it) => v + itemPrice(it) * it.qty, 0);
+  const credits = Math.max(10, Math.round((value * BALANCE.orders.rewardMultiplier) / 5) * 5);
+  const parts = r() < BALANCE.orders.partsChance ? 1 + Math.floor(state.level / 3) + Math.floor(r() * 2) : 0;
+  const xp = Math.max(3, Math.round(value / 6));
+  return { id, items, credits, parts, xp, giver: Math.floor(r() * GIVERS.length), readyAt };
+}
+
+export function ensureOrders(state: GameState, now: number) {
+  while (state.orders.length < BALANCE.orders.slots) state.orders.push(makeOrder(state, now));
+}
+
+function have(state: GameState, it: OrderItem): number {
+  return it.kind === 'crop' ? state.pantry[it.id as CropId] : state.meals[it.id as RecipeId];
+}
+
+export function canFillOrder(state: GameState, o: OrderState, now: number): boolean {
+  return now >= o.readyAt && o.items.every((it) => have(state, it) >= it.qty);
+}
+
+export function fillableOrders(state: GameState, now: number): number {
+  return state.orders.filter((o) => canFillOrder(state, o, now)).length;
+}
+
+export function fillOrder(state: GameState, orderId: string, now: number): Result<OrderState> {
+  const i = state.orders.findIndex((o) => o.id === orderId);
+  if (i < 0) return fail('That order is gone.');
+  const o = state.orders[i];
+  if (now < o.readyAt) return fail('That order is still on its way.');
+  const short = o.items.filter((it) => have(state, it) < it.qty).map((it) => `${it.qty - have(state, it)} more ${itemName(it)}`);
+  if (short.length) return fail(`Need ${short.join(' and ')}.`);
+  for (const it of o.items) {
+    if (it.kind === 'crop') state.pantry[it.id as CropId] -= it.qty;
+    else state.meals[it.id as RecipeId] -= it.qty;
+  }
+  addCredits(state, o.credits);
+  state.parts += o.parts;
+  state.stats.ordersFilled += 1;
+  const stamps = award(state, 'order-first');
+  if (state.stats.ordersFilled >= 10) stamps.push(...award(state, 'orders-10'));
+  stamps.push(...gainXp(state, o.xp));
+  state.orders[i] = makeOrder(state, now + BALANCE.orders.refillSeconds * SEC);
+  return { ok: true, value: o, stamps };
+}
+
+/** Pass on an order. A different one arrives after a short wait. Nothing is lost. */
+export function swapOrder(state: GameState, orderId: string, now: number): Result {
+  const i = state.orders.findIndex((o) => o.id === orderId);
+  if (i < 0) return fail('That order is gone.');
+  if (now < state.orders[i].readyAt) return fail('That order is still on its way.');
+  state.orders[i] = makeOrder(state, now + BALANCE.orders.refillSeconds * SEC);
+  return { ok: true };
+}
+
+// ---------- Mail from Earth ----------
+
+export function mailReady(state: GameState, now: number): boolean {
+  return now >= state.mailAt;
+}
+
+export interface Letter {
+  from: string;
+  place: string;
+  text: string;
+  credits: number;
+  parts: number;
+}
+
+export function openMail(state: GameState, now: number): Result<Letter> {
+  if (!mailReady(state, now)) return fail('No mail yet.');
+  const r = rng(state.stats.mailRead * 131 + 17);
+  const g = GIVERS[Math.floor(r() * GIVERS.length)];
+  const [c0, c1] = BALANCE.mail.credits;
+  const [p0, p1] = BALANCE.mail.parts;
+  const credits = Math.round((c0 + r() * (c1 - c0)) / 5) * 5;
+  const parts = p0 + Math.floor(r() * (p1 - p0 + 1));
+  const text = LETTERS[state.stats.mailRead % LETTERS.length];
+  addCredits(state, credits);
+  state.parts += parts;
+  state.stats.mailRead += 1;
+  state.mailAt = now + BALANCE.mail.everySeconds * SEC;
+  const stamps = [...award(state, 'mail-first'), ...gainXp(state, BALANCE.xp.mail)];
+  return { ok: true, value: { from: g.name, place: g.place, text, credits, parts }, stamps };
 }
 
 // ---------- Welcome back ----------

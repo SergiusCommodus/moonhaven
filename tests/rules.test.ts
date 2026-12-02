@@ -130,7 +130,8 @@ describe('galley', () => {
     const s = fresh();
     s.credits = 1000;
     s.parts = 50;
-    R.build(s, 'galley', 0, 4, T0);
+    R.gainXp(s, 500);
+    expect(R.build(s, 'galley', 0, 4, T0).ok).toBe(true);
     const g = s.modules.find((m) => m.kind === 'galley')!;
     R.advance(s, T0 + HOUR);
     s.pantry.potato = 3;
@@ -150,5 +151,79 @@ describe('save migration', () => {
     expect(m.pantry.potato).toBe(2);
     expect(m.pantry.pumpkin).toBe(0);
     expect(m.modules.length).toBe(2);
+    expect(m.level).toBe(1);
+  });
+
+  it('gives older colonies a fair level without a celebration', () => {
+    const m = migrate({ credits: 5, stats: { harvested: { potato: 10, lettuce: 10 }, rocketsLanded: 4 }, modules: [] }, T0);
+    expect(m.xp).toBe(10 * 1 + 10 * 3 + 4 * BALANCE.xp.rocket);
+    expect(m.level).toBeGreaterThan(1);
+    expect(m.pendingLevelUps).toEqual([]);
+  });
+});
+
+describe('colony level', () => {
+  it('levels up with gifts and queues the celebration', () => {
+    const s = fresh();
+    const c = s.credits;
+    R.gainXp(s, BALANCE.levels.xp[2]);
+    expect(s.level).toBe(3);
+    expect(s.pendingLevelUps).toEqual([2, 3]);
+    expect(s.credits).toBe(c + R.levelReward(2).credits + R.levelReward(3).credits);
+    expect(R.takeLevelUp(s)).toBe(2);
+  });
+
+  it('locks crops and buildings until the right level', () => {
+    const s = fresh();
+    expect(R.plantAll(s, gh(s).id, 'lettuce', T0).ok).toBe(false);
+    s.credits = 5000;
+    s.parts = 100;
+    expect(R.build(s, 'galley', 0, 4, T0).ok).toBe(false);
+    R.gainXp(s, BALANCE.levels.xp[1]);
+    expect(R.plantAll(s, gh(s).id, 'lettuce', T0).ok).toBe(true);
+    expect(R.unlocksAt(3)).toContain('The Galley');
+  });
+});
+
+describe('earth orders', () => {
+  it('always has orders, the first is two potatoes, and filling pays', () => {
+    const s = fresh();
+    R.advance(s, T0);
+    expect(s.orders.length).toBe(BALANCE.orders.slots);
+    const first = s.orders.find((o) => o.items[0].id === 'potato')!;
+    expect(R.fillOrder(s, first.id, T0).ok).toBe(false);
+    s.pantry.potato = 2;
+    const c = s.credits;
+    const r = R.fillOrder(s, first.id, T0);
+    expect(r.ok).toBe(true);
+    expect(r.stamps).toContain('order-first');
+    expect(s.pantry.potato).toBe(0);
+    expect(s.credits).toBeGreaterThanOrEqual(c + first.credits);
+    expect(s.orders.length).toBe(BALANCE.orders.slots);
+    const fresh2 = s.orders.find((o) => o.readyAt > T0)!;
+    expect(fresh2.readyAt).toBe(T0 + BALANCE.orders.refillSeconds * SEC);
+  });
+
+  it('swapping an order costs nothing', () => {
+    const s = fresh();
+    R.advance(s, T0);
+    const c = s.credits;
+    expect(R.swapOrder(s, s.orders[1].id, T0).ok).toBe(true);
+    expect(s.credits).toBe(c);
+    expect(s.orders.length).toBe(BALANCE.orders.slots);
+  });
+});
+
+describe('mail', () => {
+  it('arrives after a while and brings a gift', () => {
+    const s = fresh();
+    expect(R.openMail(s, T0).ok).toBe(false);
+    const t = T0 + BALANCE.mail.firstSeconds * SEC;
+    const p = s.parts;
+    const r = R.openMail(s, t);
+    expect(r.ok).toBe(true);
+    expect(s.parts).toBeGreaterThan(p);
+    expect(R.mailReady(s, t + 1000)).toBe(false);
+    expect(R.mailReady(s, t + BALANCE.mail.everySeconds * SEC)).toBe(true);
   });
 });

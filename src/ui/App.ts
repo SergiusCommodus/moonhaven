@@ -1,17 +1,20 @@
-import { sfx, isMuted, setMuted, unlockAudio } from '../audio/sound';
+import { isMuted, isMusicOn, setMuted, setMusic, sfx, unlockAudio } from '../audio/sound';
 import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
 import { CREW, JOB_HELPS, JOB_LABEL } from '../config/crew';
+import { GIVERS } from '../config/earth';
 import { STAMPS } from '../config/stamps';
 import { now } from '../core/clock';
 import * as R from '../core/rules';
-import type { ModuleState } from '../core/state';
+import type { ModuleState, OrderState } from '../core/state';
 import type { Store } from '../game/store';
 import type { World } from '../render/World';
-import { hex, CROP_COLOR } from '../render/palette';
-import { formatNum, formatTime, h, icon } from './dom';
+import { buzz, formatNum, formatTime, h, icon, type IconName } from './dom';
+import { bump, Counter, flyTo } from './fly';
 import { Hints } from './hints';
 import { openLiftoff } from './liftoff';
+import { openModal } from './modal';
 import { openPostcard } from './postcard';
+import { openSettings } from './settings';
 import { Sheet } from './sheet';
 import { tickTimers } from './timers';
 
@@ -22,31 +25,43 @@ const MODULE_BLURB: Record<ModuleKind, string> = {
   galley: 'A little diner. Turns crops into meals that cheer up the whole crew.',
 };
 
-const MODULE_SWATCH: Record<ModuleKind, string> = {
-  habitat: '#EAE7F5',
-  greenhouse: '#9FE8DC',
-  solar: '#3B2F8F',
-  galley: '#D2558E',
+const ITEM_ICON: Record<CropId | RecipeId, IconName> = {
+  potato: 'potato',
+  lettuce: 'lettuce',
+  strawberry: 'strawberry',
+  pumpkin: 'pumpkin',
+  fries: 'fries',
+  salad: 'salad',
+  shortcake: 'shortcake',
+  pie: 'pie',
 };
+
+const GIVER_COLORS = ['#D2558E', '#1FB8A0', '#7C5CFF', '#D99A2B', '#F2A65A'];
 
 export class UI {
   readonly root: HTMLElement;
   readonly sheet: Sheet;
   private hud!: HTMLElement;
   private bar!: HTMLElement;
-  private credits!: HTMLElement;
-  private parts!: HTMLElement;
-  private pantryCount!: HTMLElement;
+  private creditsPill!: HTMLElement;
+  private partsPill!: HTMLElement;
+  private creditsN!: Counter;
+  private partsN!: Counter;
   private boostChip!: HTMLElement;
+  private mailBtn!: HTMLButtonElement;
+  private levelBtn!: HTMLButtonElement;
+  private levelNum!: HTMLElement;
+  private levelRing!: SVGCircleElement;
   private toasts!: HTMLElement;
   private placeBar!: HTMLElement;
-  private muteBtn!: HTMLButtonElement;
-  private rocketBadge!: HTMLElement;
+  private badges: Record<string, HTMLElement> = {};
+  private barBtns: Record<string, HTMLElement> = {};
   private hints: Hints;
   private placingKind: ModuleKind | null = null;
   selectedCrop: CropId = 'potato';
   private earthTaps: number[] = [];
-  private modalOpen = false;
+  private modalCount = 0;
+  private lastLevel = 0;
 
   constructor(
     root: HTMLElement,
@@ -58,63 +73,95 @@ export class UI {
     this.buildChrome();
     this.sheet = new Sheet(root, () => this.store.notify());
     this.hints = new Hints(this);
-    root.addEventListener('pointerdown', () => unlockAudio(), { once: true });
     document.addEventListener('pointerdown', () => unlockAudio(), { once: true });
+    // Tiny press feedback on every button.
+    root.addEventListener('pointerdown', (e) => {
+      const b = (e.target as HTMLElement).closest('button');
+      if (b && !b.disabled) buzz(6);
+    });
   }
 
   // ---------- Layout ----------
 
   private buildChrome() {
-    this.credits = h('span', { class: 'num' });
-    this.parts = h('span', { class: 'num' });
-    this.pantryCount = h('span', { class: 'num' });
+    const s = this.store.state;
+    const cNum = h('span', { class: 'num' });
+    const pNum = h('span', { class: 'num' });
+    this.creditsPill = h('button', { class: 'pill', 'aria-label': 'Moon Credits', onclick: () => this.tip('Moon Credits. Earn them from Solar Farms, orders and selling crops.') }, icon('credits'), cNum);
+    this.partsPill = h('button', { class: 'pill', 'aria-label': 'Spare parts', onclick: () => this.tip('Spare parts. Rockets, orders and mail bring them. Used for upgrades.') }, icon('parts'), pNum);
+    this.creditsN = new Counter(cNum, s.credits, formatNum);
+    this.partsN = new Counter(pNum, s.parts, formatNum);
     this.boostChip = h('button', { class: 'boost-chip', hidden: true, onclick: () => this.openRocket() });
+
+    this.levelNum = h('span', { class: 'lvl-num' });
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 44 44');
+    svg.setAttribute('class', 'lvl-ring');
+    const bg = document.createElementNS(ns, 'circle');
+    bg.setAttribute('cx', '22');
+    bg.setAttribute('cy', '22');
+    bg.setAttribute('r', '18');
+    bg.setAttribute('class', 'lvl-ring-bg');
+    this.levelRing = document.createElementNS(ns, 'circle');
+    this.levelRing.setAttribute('cx', '22');
+    this.levelRing.setAttribute('cy', '22');
+    this.levelRing.setAttribute('r', '18');
+    this.levelRing.setAttribute('class', 'lvl-ring-fg');
+    svg.append(bg, this.levelRing);
+    this.levelBtn = h('button', { class: 'level-btn', 'aria-label': 'Colony level', 'data-hint': 'level', onclick: () => this.openColony() }) as HTMLButtonElement;
+    this.levelBtn.append(svg, this.levelNum);
+    this.mailBtn = h('button', { class: 'round-btn mail-btn', hidden: true, 'aria-label': 'Mail from Earth', onclick: () => this.openMail() }, icon('mail')) as HTMLButtonElement;
+
     this.hud = h(
       'div',
       { class: 'hud' },
-      h('div', { class: 'pill', title: 'Moon Credits' }, icon('credits'), this.credits),
-      h('div', { class: 'pill', title: 'Spare parts' }, icon('parts'), this.parts),
-      h('button', { class: 'pill pill-btn', 'aria-label': 'Pantry', 'data-hint': 'pantry', onclick: () => this.openPantry() }, icon('pantry'), this.pantryCount),
-      this.boostChip,
+      h('div', { class: 'hud-left' }, this.creditsPill, this.partsPill, this.boostChip),
+      h('div', { class: 'hud-right' },
+        this.mailBtn,
+        this.levelBtn,
+        h('button', { class: 'round-btn', 'aria-label': 'Take a postcard', onclick: () => this.postcard() }, icon('postcard')),
+        h('button', { class: 'round-btn', 'aria-label': 'Settings', onclick: () => openSettings(this) }, icon('settings')),
+      ),
     );
-    this.muteBtn = h('button', { class: 'barbtn', 'aria-label': 'Sound on or off', onclick: () => this.toggleMute() }) as HTMLButtonElement;
-    this.rocketBadge = h('span', { class: 'badge', hidden: true });
-    const btn = (name: 'build' | 'rocket' | 'crew' | 'book' | 'postcard', label: string, fn: () => void, extra?: Node) =>
-      h('button', {
+
+    const btn = (name: string, ic: IconName, label: string, fn: () => void) => {
+      const badge = h('span', { class: 'badge', hidden: true });
+      this.badges[name] = badge;
+      const b = h('button', {
         class: 'barbtn',
         'data-hint': `bar-${name}`,
+        'aria-label': label,
         onclick: () => {
           sfx.tap();
           if (this.placingKind) this.stopPlacing();
+          if (this.sheet.isOpen && this.sheet.kind === name) {
+            this.sheet.close();
+            return;
+          }
           fn();
         },
-      }, icon(name), h('span', { class: 'lbl' }, label), extra ?? null);
+      }, h('span', { class: 'barbtn-ic' }, icon(ic)), h('span', { class: 'lbl' }, label), badge);
+      this.barBtns[name] = b;
+      return b;
+    };
     this.bar = h(
       'nav',
       { class: 'bar' },
-      btn('build', 'Build', () => this.openBuild()),
-      btn('rocket', 'Rocket', () => this.openRocket(), this.rocketBadge),
-      btn('crew', 'Crew', () => this.openCrew()),
-      btn('book', 'Book', () => this.openBook()),
-      btn('postcard', 'Postcard', () => this.postcard()),
-      this.muteBtn,
+      btn('build', 'build', 'Build', () => this.openBuild()),
+      btn('rocket', 'rocket', 'Rocket', () => this.openRocket()),
+      btn('orders', 'orders', 'Orders', () => this.openOrders()),
+      btn('pantry', 'pantry', 'Pantry', () => this.openPantry()),
+      btn('crew', 'crew', 'Crew', () => this.openCrew()),
     );
     this.toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     this.placeBar = h('div', { class: 'placebar', hidden: true });
     this.root.append(this.hud, this.bar, this.toasts, this.placeBar);
-    this.drawMute();
+    this.lastLevel = s.level;
   }
 
-  private drawMute() {
-    const muted = isMuted();
-    this.muteBtn.replaceChildren(icon(muted ? 'soundOff' : 'soundOn'), h('span', { class: 'lbl' }, muted ? 'Muted' : 'Sound'));
-    this.muteBtn.setAttribute('aria-pressed', String(!muted));
-  }
-
-  private toggleMute() {
-    setMuted(!isMuted());
-    this.drawMute();
-    if (!isMuted()) sfx.tap();
+  get pantryBtn() {
+    return this.barBtns.pantry;
   }
 
   // ---------- Every frame / every second ----------
@@ -123,22 +170,46 @@ export class UI {
   refresh() {
     const s = this.store.state;
     const t = now();
-    this.credits.textContent = formatNum(s.credits);
-    this.parts.textContent = formatNum(s.parts);
-    const pantry = CROP_IDS.reduce((n, c) => n + s.pantry[c], 0) + RECIPE_IDS.reduce((n, r) => n + s.meals[r], 0);
-    this.pantryCount.textContent = formatNum(pantry);
+    this.creditsN.set(Math.floor(s.credits));
+    this.partsN.set(Math.floor(s.parts));
     const boost = R.activeBoost(s, t);
     this.boostChip.hidden = !boost;
     if (boost) {
       const left = boost.endsAt - t;
       this.boostChip.textContent = `2× cargo · ${left > 3_600_000 ? `${Math.ceil(left / 3_600_000)}h` : formatTime(left)}`;
     }
+    // Level badge
+    const lp = R.levelProgress(s);
+    this.levelNum.textContent = String(s.level);
+    const circ = 2 * Math.PI * 18;
+    this.levelRing.style.strokeDasharray = `${circ}`;
+    this.levelRing.style.strokeDashoffset = `${circ * (1 - lp.frac)}`;
+    if (s.level !== this.lastLevel) {
+      this.lastLevel = s.level;
+      bump(this.levelBtn);
+    }
+    // Mail
+    const mail = R.mailReady(s, t);
+    if (mail && this.mailBtn.hidden) sfx.pop();
+    this.mailBtn.hidden = !mail;
+    // Badges
     R.syncRocket(s, t);
     const landedPods = s.pods.filter((p) => t >= p.arrivesAt).length;
-    this.rocketBadge.hidden = !(s.rocket.status === 'landed' || landedPods > 0);
-    this.rocketBadge.textContent = '!';
+    this.setBadge('rocket', s.rocket.status === 'landed' || landedPods > 0 ? '!' : '');
+    const fill = R.fillableOrders(s, t);
+    this.setBadge('orders', fill > 0 ? String(fill) : '');
     this.sheet.refresh();
     tickTimers(this.root, t);
+    this.maybeLevelUp();
+  }
+
+  private setBadge(name: string, text: string) {
+    const b = this.badges[name];
+    if (!b) return;
+    const was = b.hidden;
+    b.hidden = !text;
+    if (b.textContent !== text) b.textContent = text;
+    if (was && text) bump(b);
   }
 
   /** Called every animation frame. */
@@ -147,34 +218,40 @@ export class UI {
   }
 
   get anyModalOpen() {
-    return this.modalOpen;
+    return this.modalCount > 0;
   }
 
   setModal(open: boolean) {
-    this.modalOpen = open;
-    this.root.classList.toggle('modal-open', open);
+    this.modalCount = Math.max(0, this.modalCount + (open ? 1 : -1));
+    this.root.classList.toggle('modal-open', this.modalCount > 0);
+    if (!open) setTimeout(() => this.maybeLevelUp(), 350);
   }
 
   // ---------- Feedback ----------
 
-  toast(text: string, kind: 'info' | 'good' | 'stamp' = 'info') {
-    const el = h('div', { class: `toast toast-${kind}` }, text);
+  toast(text: string, kind: 'info' | 'good' | 'stamp' = 'info', ic?: IconName) {
+    const el = h('div', { class: `toast toast-${kind}` }, ic ? icon(ic) : null, h('span', {}, text));
     this.toasts.append(el);
     while (this.toasts.children.length > 3) this.toasts.firstElementChild?.remove();
     setTimeout(() => el.classList.add('out'), 2600);
-    setTimeout(() => el.remove(), 3200);
+    setTimeout(() => el.remove(), 3100);
+  }
+
+  private tip(text: string) {
+    sfx.tap();
+    this.toast(text);
   }
 
   floatText(x: number, y: number, text: string, color = '#FFF4E0') {
-    const half = Math.min(window.innerWidth / 2 - 4, text.length * 4.6 + 8);
+    const half = Math.min(window.innerWidth / 2 - 4, text.length * 5.2 + 10);
     const cx = Math.max(half + 4, Math.min(window.innerWidth - half - 4, x));
     const el = h('div', { class: 'float', style: `left:${cx}px;top:${y}px;color:${color}` }, text);
     this.root.append(el);
-    setTimeout(() => el.remove(), 1600);
+    setTimeout(() => el.remove(), 1700);
   }
 
   banner(text: string) {
-    const el = h('div', { class: 'banner', role: 'status' }, icon('rocket'), h('span', {}, text));
+    const el = h('div', { class: 'banner', role: 'status' }, h('span', { class: 'banner-ic' }, icon('rocket')), h('span', {}, text));
     this.root.append(el);
     this.root.classList.add('has-banner');
     requestAnimationFrame(() => el.classList.add('in'));
@@ -186,13 +263,14 @@ export class UI {
   }
 
   stamps(ids: string[]) {
-    for (const id of ids) {
+    ids.forEach((id, i) => {
       const st = STAMPS.find((s) => s.id === id);
-      if (st) {
-        this.toast(`${st.icon} New stamp: ${st.title}`, 'stamp');
+      if (!st) return;
+      setTimeout(() => {
+        this.toast(`${st.icon}  New stamp: ${st.title}`, 'stamp');
         sfx.stamp();
-      }
-    }
+      }, i * 500);
+    });
   }
 
   fail(r: R.Result<unknown>) {
@@ -201,6 +279,26 @@ export class UI {
       sfx.soft();
     }
     return r.ok;
+  }
+
+  /** Coins (and parts) fly from a spot to the counters in the top bar. */
+  reward(from: { x: number; y: number }, credits: number, parts = 0) {
+    if (credits > 0) {
+      flyTo(this.root, from, this.creditsPill, 'credits', Math.ceil(credits / 15), () => sfx.coins());
+      this.world.coinFx(from.x, from.y);
+    }
+    if (parts > 0) setTimeout(() => flyTo(this.root, from, this.partsPill, 'parts', parts), 120);
+  }
+
+  /** A few crop icons hop from a box down to the Pantry button. */
+  flyCrops(from: DOMRect, n: number) {
+    flyTo(this.root, { x: from.left + from.width / 2, y: from.top + from.height / 2 }, this.pantryBtn, 'potato', n);
+  }
+
+  private centerOf(el: Element | null) {
+    if (!el) return { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   }
 
   // ---------- World taps ----------
@@ -214,9 +312,9 @@ export class UI {
     const pos = this.world.moduleScreenPos(id);
     if (m.kind === 'greenhouse' && R.readyCount(m, t) > 0) {
       this.harvest(m.id);
-      // Let the "+2 Potatoes" float up before the panel slides in to replant.
+      // Let the harvest fly before the panel slides in to replant.
       setTimeout(() => {
-        if (!this.sheet.isOpen && !this.modalOpen && !this.placingKind) this.openModule(id);
+        if (!this.sheet.isOpen && !this.anyModalOpen && !this.placingKind) this.openModule(id);
       }, 900);
       return;
     }
@@ -225,7 +323,7 @@ export class UI {
       const r = this.store.act((st) => R.collectSolar(st));
       if (r.ok && pos) {
         this.floatText(pos.x, pos.y, `+${r.value} credits`, '#F6D27A');
-        sfx.coins();
+        this.reward(pos, r.value!);
       }
       return;
     }
@@ -233,6 +331,7 @@ export class UI {
       const r = this.store.act((st, tt) => R.collectMeal(st, m.id, tt));
       if (r.ok && pos) {
         this.floatText(pos.x, pos.y, `+1 ${BALANCE.galley.recipes[r.value!].name}`);
+        flyTo(this.root, pos, this.pantryBtn, ITEM_ICON[r.value!], 1);
         sfx.harvest();
       }
     }
@@ -255,7 +354,8 @@ export class UI {
       if (t >= pod.arrivesAt) {
         const r = this.store.act((st, tt) => R.collectPod(st, pod.id, tt));
         if (r.ok) {
-          this.floatText(pads.x - 30, pads.y, `+${r.value!.credits} credits  +${r.value!.parts} parts`, '#F6D27A');
+          this.floatText(pads.x - 30, pads.y + 20, `+${r.value!.credits} credits  +${r.value!.parts} parts`, '#F6D27A');
+          this.reward({ x: pads.x - 30, y: pads.y + 30 }, r.value!.credits, r.value!.parts);
           did = true;
         }
       }
@@ -265,20 +365,43 @@ export class UI {
       const r = this.store.act((st, tt) => R.unloadRocket(st, tt));
       if (r.ok) {
         this.floatText(pads.x, pads.y - 20, `+${r.value!.credits} credits  +${r.value!.parts} parts`, '#F6D27A');
+        this.reward(pads, r.value!.credits, r.value!.parts);
         did = true;
       }
     }
-    if (did) {
-      sfx.coins();
-      return;
-    }
+    if (did) return;
     sfx.open();
     this.openRocket();
   }
 
   tapCrew(id: string) {
     sfx.hi();
-    this.openCrew(id);
+    this.world.crewWave(id);
+    const s = this.store.state;
+    const t = now();
+    const c = CREW.find((x) => x.id === id)!;
+    const hiReady = R.canSayHi(s, id, t);
+    const r = this.store.act((st, tt) => R.sayHi(st, id, tt));
+    const pos = this.world.crewScreenPos(id);
+    if (r.ok && pos) {
+      this.speech(pos.x, pos.y - 34, `${c.name.split(' ')[0]}: ${r.value}`);
+      if (hiReady) this.floatText(pos.x, pos.y - 4, `+${BALANCE.crew.sayHi.mood} cheer`, '#FFB3D1');
+    }
+  }
+
+  private speech(x: number, y: number, text: string) {
+    this.root.querySelectorAll('.speech').forEach((e) => e.remove());
+    const el = h('div', { class: 'speech' }, text);
+    this.root.append(el);
+    const w = Math.min(260, window.innerWidth - 24);
+    el.style.maxWidth = `${w}px`;
+    const rw = el.offsetWidth;
+    const left = Math.max(12, Math.min(window.innerWidth - rw - 12, x - rw / 2));
+    el.style.left = `${left}px`;
+    el.style.top = `${Math.max(70, y - el.offsetHeight)}px`;
+    el.style.setProperty('--tail', `${Math.max(14, Math.min(rw - 14, x - left))}px`);
+    setTimeout(() => el.classList.add('out'), 2800);
+    setTimeout(() => el.remove(), 3200);
   }
 
   tapEarth() {
@@ -297,9 +420,15 @@ export class UI {
     const r = this.store.act((st, t) => R.harvest(st, moduleId, t));
     if (!this.fail(r)) return;
     const pos = this.world.moduleScreenPos(moduleId);
-    const parts = Object.entries(r.value!).map(([c, n]) => `+${n} ${BALANCE.crops[c as CropId].short}`);
-    if (pos) this.floatText(pos.x, pos.y, parts.join('  '), '#B8F5C8');
+    const entries = Object.entries(r.value!) as [CropId, number][];
+    const parts = entries.map(([c, n]) => `+${n} ${BALANCE.crops[c].short}`);
+    this.world.harvestFx(moduleId, entries.map(([c]) => c));
+    if (pos) {
+      this.floatText(pos.x, pos.y, parts.join('  '), '#B8F5C8');
+      for (const [c, n] of entries) flyTo(this.root, pos, this.pantryBtn, ITEM_ICON[c], n);
+    }
     sfx.harvest();
+    buzz(14);
   }
 
   plant(moduleId: string) {
@@ -308,6 +437,7 @@ export class UI {
     if (!this.fail(r)) return;
     const pos = this.world.moduleScreenPos(moduleId);
     if (pos) this.floatText(pos.x, pos.y, `Planted ${r.value} ${BALANCE.crops[crop].short}`, '#B8F5C8');
+    this.world.plantFx(moduleId);
     sfx.plant();
     this.sheet.close();
   }
@@ -320,8 +450,9 @@ export class UI {
     this.world.setPlacing(true);
     this.placeBar.hidden = false;
     this.placeBar.replaceChildren(
+      h('img', { class: 'placebar-thumb', src: this.world.thumb(kind), alt: '' }),
       h('span', {}, `Tap a glowing spot for your ${BALANCE.modules[kind].name}`),
-      h('button', { class: 'btn btn-ghost', onclick: () => this.stopPlacing() }, 'Cancel'),
+      h('button', { class: 'btn btn-small btn-ghost', onclick: () => this.stopPlacing() }, 'Cancel'),
     );
     this.store.notify();
   }
@@ -348,8 +479,36 @@ export class UI {
     this.stopPlacing();
     if (!this.fail(r)) return;
     sfx.build();
+    buzz(16);
     const p = this.world.tileScreenPos(col, row);
     this.floatText(p.x, p.y - 30, `Building ${BALANCE.modules[kind].name}`);
+  }
+
+  // ---------- Small building blocks ----------
+
+  private cost(c: { credits?: number; parts?: number; ms?: number }, check = true): HTMLElement {
+    const s = this.store.state;
+    const row = h('span', { class: 'costs' });
+    if (c.credits) row.append(h('span', { class: `cost${check && s.credits < c.credits ? ' short' : ''}` }, icon('credits', 'ic sm'), formatNum(c.credits)));
+    if (c.parts) row.append(h('span', { class: `cost${check && s.parts < c.parts ? ' short' : ''}` }, icon('parts', 'ic sm'), String(c.parts)));
+    if (c.ms) row.append(h('span', { class: 'cost time' }, icon('clock', 'ic sm'), formatTime(c.ms)));
+    return row;
+  }
+
+  private rewardChips(c: { credits?: number; parts?: number; xp?: number }): HTMLElement {
+    const row = h('span', { class: 'costs reward' });
+    if (c.credits) row.append(h('span', { class: 'cost' }, icon('credits', 'ic sm'), formatNum(c.credits)));
+    if (c.parts) row.append(h('span', { class: 'cost' }, icon('parts', 'ic sm'), String(c.parts)));
+    if (c.xp) row.append(h('span', { class: 'cost xp' }, icon('star', 'ic sm'), `${c.xp} XP`));
+    return row;
+  }
+
+  private hero(img: string, title: string, sub: Node | string, extra?: Node): HTMLElement {
+    return h('div', { class: 'hero' }, h('img', { class: 'hero-img', src: img, alt: '' }), h('div', { class: 'hero-text' }, h('b', { class: 'hero-title' }, title), h('div', { class: 'muted small' }, sub), extra ?? null));
+  }
+
+  private label(text: string) {
+    return h('div', { class: 'section-label' }, text);
   }
 
   // ---------- Panels ----------
@@ -359,7 +518,7 @@ export class UI {
     if (!m) return;
     const title = () => {
       const mm = this.store.state.modules.find((x) => x.id === id);
-      return mm ? `${BALANCE.modules[mm.kind].name} · Level ${mm.level}` : '';
+      return mm ? BALANCE.modules[mm.kind].name : '';
     };
     this.sheet.open(`module:${id}`, title(), () => {
       const mm = this.store.state.modules.find((x) => x.id === id);
@@ -372,22 +531,24 @@ export class UI {
 
   private modulePanel(m: ModuleState): Node {
     const t = now();
-    const s = this.store.state;
     const wrap = h('div', { class: 'panel' });
     if (m.buildingUntil !== null && t < m.buildingUntil) {
       wrap.append(
-        h('p', { class: 'lead' }, `Gus is building it. Ready in `, h('b', { 'data-until': m.buildingUntil }), '.'),
-        h('p', { class: 'muted' }, MODULE_BLURB[m.kind]),
+        this.hero(this.world.thumb(m.kind), `Gus is building it`, h('span', {}, 'Ready in ', h('b', { 'data-until': m.buildingUntil }))),
+        h('p', { class: 'muted small' }, MODULE_BLURB[m.kind]),
       );
       return wrap;
     }
     if (m.kind === 'greenhouse') wrap.append(this.greenhousePanel(m));
-    if (m.kind === 'solar') wrap.append(this.solarPanel());
-    if (m.kind === 'habitat') wrap.append(this.habitatPanel());
+    if (m.kind === 'solar') wrap.append(this.solarPanel(m));
+    if (m.kind === 'habitat') wrap.append(this.habitatPanel(m));
     if (m.kind === 'galley') wrap.append(this.galleyPanel(m));
     wrap.append(this.upgradeBlock(m));
-    void s;
     return wrap;
+  }
+
+  private levelTag(m: ModuleState) {
+    return h('span', { class: 'lvl-tag' }, `Level ${m.level}`);
   }
 
   private greenhousePanel(m: ModuleState): Node {
@@ -395,71 +556,77 @@ export class UI {
     const s = this.store.state;
     const free = m.plots.filter((p) => p.crop === null).length;
     const ready = R.readyCount(m, t);
-    const chips = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Pick a crop' });
-    for (const c of CROP_IDS) {
-      const def = BALANCE.crops[c];
-      const locked = !R.cropUnlocked(m, c);
-      const sel = this.selectedCrop === c;
-      chips.append(
-        h(
-          'button',
-          {
-            class: `chip${sel ? ' sel' : ''}${locked ? ' locked' : ''}`,
-            role: 'radio',
-            'aria-checked': String(sel),
-            'data-hint': `crop-${c}`,
-            onclick: () => {
-              if (locked) {
-                this.toast(`Upgrade this Greenhouse to level ${def.unlockGreenhouseLevel} to grow ${def.short}.`);
-                return;
-              }
-              this.selectedCrop = c;
-              sfx.tap();
-              this.sheet.refresh();
-            },
-          },
-          h('span', { class: 'dot', style: `background:${hex(CROP_COLOR[c])}` }),
-          h('span', { class: 'chip-name' }, def.short),
-          h('span', { class: 'chip-sub' }, locked ? `Level ${def.unlockGreenhouseLevel}` : `${formatTime(R.growMs(s, c))} · ${def.sellPrice}¢`),
-        ),
-      );
-    }
+    const bot = R.crewByJob(s, 'botanist');
+    const box = h('div', {});
+    box.append(this.hero(this.world.thumb('greenhouse'), 'Greenhouse', `Dot is ${R.moodLabel(bot.mood)}. ${JOB_HELPS.botanist}`, this.levelTag(m)));
+
+    box.append(this.label(`Growing spots · ${m.plots.length}`));
     const plots = h('div', { class: 'plots' });
     for (const p of m.plots) {
       if (!p.crop) {
-        plots.append(h('div', { class: 'plot empty' }, h('span', {}, 'Empty')));
+        plots.append(h('div', { class: 'plot empty' }, h('span', { class: 'plot-empty-dot' }), h('span', {}, 'Empty')));
       } else {
         const isReady = t >= p.readyAt;
         plots.append(
           h(
             'div',
-            { class: `plot${isReady ? ' ready' : ''}`, style: `--crop:${hex(CROP_COLOR[p.crop])}` },
+            { class: `plot${isReady ? ' ready' : ''}` },
+            icon(ITEM_ICON[p.crop], 'ic plot-ic'),
             h('span', { class: 'plot-name' }, BALANCE.crops[p.crop].short),
-            isReady ? h('span', { class: 'plot-time' }, 'Ready!') : h('span', { class: 'plot-time', 'data-until': p.readyAt }),
+            isReady ? h('span', { class: 'plot-time ok' }, 'Ready!') : h('span', { class: 'plot-time', 'data-until': p.readyAt }),
             isReady ? null : h('div', { class: 'plot-bar' }, h('i', { 'data-from': p.plantedAt, 'data-to': p.readyAt })),
           ),
         );
       }
     }
+    box.append(plots);
+
     const actions = h('div', { class: 'actions' });
     if (ready > 0) actions.append(h('button', { class: 'btn btn-go', 'data-hint': 'harvest', onclick: () => this.harvest(m.id) }, `Harvest ${ready}`));
     if (free > 0) {
+      box.append(this.label('Pick a seed'));
+      const chips = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Pick a crop' });
+      for (const c of CROP_IDS) {
+        const def = BALANCE.crops[c];
+        const lock = R.cropLockText(s, m, c);
+        const sel = this.selectedCrop === c && !lock;
+        chips.append(
+          h(
+            'button',
+            {
+              class: `chip${sel ? ' sel' : ''}${lock ? ' locked' : ''}`,
+              role: 'radio',
+              'aria-checked': String(sel),
+              'data-hint': `crop-${c}`,
+              onclick: () => {
+                if (lock) {
+                  this.toast(`${def.short} needs ${lock}.`, 'info', 'lock');
+                  sfx.soft();
+                  return;
+                }
+                this.selectedCrop = c;
+                sfx.tap();
+                this.sheet.refresh();
+              },
+            },
+            icon(lock ? 'lock' : ITEM_ICON[c], 'ic chip-ic'),
+            h('span', { class: 'chip-name' }, def.short),
+            h('span', { class: 'chip-sub' }, lock ?? `${formatTime(R.growMs(s, c))} · ${def.sellPrice}¢`),
+          ),
+        );
+      }
+      box.append(chips);
+      if (R.cropLockText(s, m, this.selectedCrop)) this.selectedCrop = 'potato';
       actions.append(
         h('button', { class: 'btn btn-primary', 'data-hint': 'plant', onclick: () => this.plant(m.id) }, `Plant ${BALANCE.crops[this.selectedCrop].short}${free > 1 ? ` ×${free}` : ''}`),
       );
     }
-    const bot = R.crewByJob(s, 'botanist');
-    return h(
-      'div',
-      {},
-      chips,
-      plots,
-      actions,
-      h('p', { class: 'muted small' }, `Dot is ${R.moodLabel(bot.mood)}. ${JOB_HELPS.botanist} Ripe crops wait for you forever.`),
-    );
+    box.append(actions);
+    box.append(h('p', { class: 'muted small center' }, 'Ripe crops wait for you forever.'));
+    return box;
   }
 
-  private solarPanel(): Node {
+  private solarPanel(m: ModuleState): Node {
     const s = this.store.state;
     const cap = R.solarCap(s);
     const bank = Math.floor(s.solarBank);
@@ -467,21 +634,24 @@ export class UI {
     return h(
       'div',
       {},
-      h('div', { class: 'meter' }, h('i', { style: `transform:scaleX(${cap > 0 ? Math.min(1, s.solarBank / cap).toFixed(3) : 0})` })),
-      h('p', { class: 'lead' }, `${formatNum(bank)} of ${formatNum(cap)} credits stored`),
-      h('p', { class: 'muted small' }, `All your Solar Farms earn ${formatNum(R.solarRatePerHour(s))} credits an hour. The batteries hold ${BALANCE.idle.capHours} hours of sunshine${full ? '. They are full: collect to keep earning.' : '.'}`),
-      h('div', { class: 'actions' }, h('button', { class: 'btn btn-go', disabled: bank <= 0, onclick: () => this.collectSolar() }, bank > 0 ? `Collect ${formatNum(bank)}` : 'Charging…')),
+      this.hero(this.world.thumb('solar'), 'Solar Farm', `All farms earn ${formatNum(R.solarRatePerHour(s))} credits an hour.`, this.levelTag(m)),
+      h('div', { class: 'battery' },
+        h('div', { class: 'battery-top' }, h('b', {}, `${formatNum(bank)}`), h('span', { class: 'muted small' }, ` of ${formatNum(cap)} credits stored`)),
+        h('div', { class: 'meter big' }, h('i', { style: `transform:scaleX(${cap > 0 ? Math.min(1, s.solarBank / cap).toFixed(3) : 0})` })),
+        h('div', { class: 'muted small' }, full ? 'Batteries are full. Collect to keep earning.' : `Batteries hold ${BALANCE.idle.capHours} hours of sunshine.`),
+      ),
+      h('div', { class: 'actions' }, h('button', { class: 'btn btn-go', disabled: bank <= 0, onclick: (e: Event) => this.collectSolar(e) }, bank > 0 ? `Collect ${formatNum(bank)}` : 'Charging…')),
     );
   }
 
-  collectSolar() {
+  collectSolar(e?: Event) {
     const r = this.store.act((st) => R.collectSolar(st));
     if (!this.fail(r)) return;
-    sfx.coins();
-    this.toast(`+${formatNum(r.value!)} credits`, 'good');
+    this.reward(this.centerOf(e?.currentTarget as Element), r.value!);
+    this.toast(`+${formatNum(r.value!)} credits`, 'good', 'credits');
   }
 
-  private habitatPanel(): Node {
+  private habitatPanel(m: ModuleState): Node {
     const s = this.store.state;
     const list = h('div', { class: 'crew-mini' });
     for (const c of CREW) {
@@ -490,32 +660,33 @@ export class UI {
         h(
           'button',
           { class: 'crew-row', onclick: () => this.openCrew(c.id) },
-          h('span', { class: `job job-${c.job}` }),
+          h('img', { class: 'crew-face', src: this.world.thumb(`crew-${c.job}`), alt: '' }),
           h('span', { class: 'crew-name' }, c.name.split(' ')[0]),
           h('span', { class: 'moodbar' }, h('i', { style: `transform:scaleX(${(cs.mood / 100).toFixed(2)})` })),
           h('span', { class: `mood mood-${R.moodLabel(cs.mood).toLowerCase()}` }, R.moodLabel(cs.mood)),
         ),
       );
     }
-    return h('div', {}, list, h('p', { class: 'muted small' }, `Crew get back ${R.moodPerHour(s)} cheer an hour while they rest here. Upgrade for faster rest.`));
+    return h('div', {}, this.hero(this.world.thumb('habitat'), 'Habitat', `Crew get back ${R.moodPerHour(s)} cheer an hour while they rest here.`, this.levelTag(m)), list);
   }
 
   private galleyPanel(m: ModuleState): Node {
     const s = this.store.state;
     const t = now();
     const box = h('div', {});
+    box.append(this.hero(this.world.thumb('galley'), 'Galley', 'Meals cheer up the whole crew, or sell them to Earth.', this.levelTag(m)));
     if (m.cooking) {
       const def = BALANCE.galley.recipes[m.cooking.recipe];
       const ready = t >= m.cooking.readyAt;
       box.append(
         h(
           'div',
-          { class: 'cooking' },
-          h('span', {}, ready ? `${def.name} is ready!` : `Cooking ${def.name}: `),
-          ready ? null : h('b', { 'data-until': m.cooking.readyAt }),
+          { class: `cooking${ready ? ' ready' : ''}` },
+          icon(ITEM_ICON[m.cooking.recipe], 'ic big'),
+          h('div', { class: 'grow' }, h('b', {}, def.name), ready ? h('div', { class: 'muted small' }, 'Ready!') : h('div', { class: 'muted small' }, 'Cooking… ', h('b', { 'data-until': m.cooking.readyAt }))),
           ready
             ? h('button', {
-                class: 'btn btn-go',
+                class: 'btn btn-small btn-go',
                 onclick: () => {
                   const r = this.store.act((st, tt) => R.collectMeal(st, m.id, tt));
                   if (this.fail(r)) sfx.harvest();
@@ -525,18 +696,23 @@ export class UI {
         ),
       );
     }
-    const list = h('div', { class: 'recipes' });
+    box.append(this.label('Recipes'));
+    const list = h('div', { class: 'cards' });
     for (const id of RECIPE_IDS) {
       const def = BALANCE.galley.recipes[id];
-      const needs = Object.entries(def.needs).map(([c, n]) => `${n} ${BALANCE.crops[c as CropId].short}`).join(' + ');
+      const needs = Object.entries(def.needs) as [CropId, number][];
       const can = R.canCook(s, id) && !m.cooking;
       list.append(
         h(
           'div',
-          { class: 'recipe' },
-          h('div', {}, h('b', {}, def.name), h('div', { class: 'muted small' }, `${needs} · ${formatTime(def.cookSeconds * 1000)}`)),
+          { class: 'card row' },
+          icon(ITEM_ICON[id], 'ic big'),
+          h('div', { class: 'grow' },
+            h('b', {}, def.name),
+            h('div', { class: 'needs' }, ...needs.map(([c, n]) => h('span', { class: `need-chip${s.pantry[c] >= n ? ' ok' : ''}` }, icon(ITEM_ICON[c], 'ic sm'), `${Math.min(s.pantry[c], n)}/${n}`)), h('span', { class: 'cost time' }, icon('clock', 'ic sm'), formatTime(def.cookSeconds * 1000 * (1 - 0.1 * (m.level - 1))))),
+          ),
           h('button', {
-            class: 'btn btn-small',
+            class: `btn btn-small${can ? ' btn-primary' : ''}`,
             disabled: !can,
             onclick: () => {
               const r = this.store.act((st, tt) => R.cook(st, m.id, id, tt));
@@ -553,22 +729,25 @@ export class UI {
   private mealsBlock(): Node {
     const s = this.store.state;
     const have = RECIPE_IDS.filter((r) => s.meals[r] > 0);
-    if (!have.length) return h('p', { class: 'muted small' }, 'Serve a meal to cheer up the whole crew at once.');
-    const box = h('div', { class: 'recipes' }, h('h3', {}, 'Meals'));
+    if (!have.length) return h('p', { class: 'muted small center' }, 'Serve a meal to cheer up the whole crew at once.');
+    const box = h('div', {}, this.label('Meals ready'));
+    const list = h('div', { class: 'cards' });
     for (const id of have) {
       const def = BALANCE.galley.recipes[id];
-      box.append(
+      list.append(
         h(
           'div',
-          { class: 'recipe' },
-          h('div', {}, h('b', {}, `${def.name} ×${s.meals[id]}`)),
-          h('div', { class: 'btn-row' },
-            h('button', { class: 'btn btn-small btn-go', onclick: () => this.serve(id) }, 'Serve crew'),
-            h('button', { class: 'btn btn-small', onclick: () => this.sellMeal(id) }, `Sell ${def.sellPrice}¢`),
+          { class: 'card row' },
+          icon(ITEM_ICON[id], 'ic big'),
+          h('div', { class: 'grow' }, h('b', {}, `${def.name} ×${s.meals[id]}`), h('div', { class: 'muted small' }, `+${BALANCE.crew.mealMood} cheer for everyone`)),
+          h('div', { class: 'btn-col' },
+            h('button', { class: 'btn btn-small btn-go', onclick: () => this.serve(id) }, 'Serve'),
+            h('button', { class: 'btn btn-small', onclick: (e: Event) => this.sellMeal(id, e) }, `Sell ${def.sellPrice}¢`),
           ),
         ),
       );
     }
+    box.append(list);
     return box;
   }
 
@@ -576,29 +755,32 @@ export class UI {
     const r = this.store.act((st) => R.serveMeal(st, id));
     if (!this.fail(r)) return;
     sfx.hi();
-    this.toast(`The crew loved the ${BALANCE.galley.recipes[id].name}!`, 'good');
+    for (const c of CREW) this.world.crewWave(c.id);
+    this.toast(`The crew loved the ${BALANCE.galley.recipes[id].name}!`, 'good', 'heart');
   }
 
-  private sellMeal(id: RecipeId) {
+  private sellMeal(id: RecipeId, e: Event) {
     const r = this.store.act((st) => R.sellMeal(st, id));
     if (!this.fail(r)) return;
-    sfx.coins();
-    this.toast(`+${r.value} credits`, 'good');
+    this.reward(this.centerOf(e.currentTarget as Element), r.value!);
   }
 
   private upgradeBlock(m: ModuleState): Node {
     const t = now();
     const s = this.store.state;
     if (m.upgradingUntil !== null && t < m.upgradingUntil) {
-      return h('div', { class: 'upgrade' }, h('span', {}, `Upgrading to level ${m.level + 1}… `), h('b', { 'data-until': m.upgradingUntil }));
+      return h('div', { class: 'upgrade busy' },
+        icon('build', 'ic big'),
+        h('div', { class: 'grow' }, h('b', {}, `Upgrading to level ${m.level + 1}`), h('div', { class: 'muted small' }, 'Gus is on it. Done in ', h('b', { 'data-until': m.upgradingUntil }))),
+      );
     }
     const cost = R.upgradeCost(m);
-    if (!cost) return h('div', { class: 'upgrade' }, h('span', {}, 'Top level reached. Shiny!'));
+    if (!cost) return h('div', { class: 'upgrade done' }, icon('star', 'ic big'), h('div', { class: 'grow' }, h('b', {}, 'Top level reached'), h('div', { class: 'muted small' }, 'Shiny! Nothing more to upgrade here.')));
     const next = m.level + 1;
     const gain: Record<ModuleKind, string> = {
-      habitat: `Rest ${BALANCE.modules.habitat.moodPerHour[next - 1]} cheer/hour`,
-      greenhouse: `${BALANCE.modules.greenhouse.plots[next - 1]} growing spots${next === 2 ? ', Pumpkins' : ''}`,
-      solar: `${BALANCE.modules.solar.creditsPerHour[next - 1]} credits/hour`,
+      habitat: `Rest ${BALANCE.modules.habitat.moodPerHour[next - 1]} cheer an hour`,
+      greenhouse: `${BALANCE.modules.greenhouse.plots[next - 1]} growing spots`,
+      solar: `${BALANCE.modules.solar.creditsPerHour[next - 1]} credits an hour`,
       galley: 'Cooks 10% faster',
     };
     const afford = s.credits >= cost.credits && s.parts >= cost.parts;
@@ -606,25 +788,22 @@ export class UI {
     return h(
       'div',
       { class: 'upgrade' },
-      h(
-        'div',
-        { class: 'upgrade-text' },
-        h('b', {}, `Level ${next}: `),
-        gain[m.kind],
-        h('div', { class: 'muted small' }, `${cost.credits} credits · ${cost.parts} parts · ${formatTime(secs)}`),
-        afford ? null : h('div', { class: 'need small' }, R.needText(s, cost)),
+      h('div', { class: 'upgrade-head' }, h('span', { class: 'lvl-step' }, `${m.level}`, h('i', {}, '→'), `${next}`), h('b', {}, gain[m.kind])),
+      h('div', { class: 'upgrade-row' },
+        this.cost({ credits: cost.credits, parts: cost.parts, ms: secs }),
+        h('button', {
+          class: `btn btn-small${afford ? ' btn-primary' : ' btn-dim'}`,
+          'data-hint': 'upgrade',
+          onclick: () => {
+            const r = this.store.act((st, tt) => R.upgrade(st, m.id, tt));
+            if (this.fail(r)) {
+              sfx.build();
+              this.world.pop(m.id);
+              this.toast('Gus is on it!', 'good', 'build');
+            }
+          },
+        }, 'Upgrade'),
       ),
-      h('button', {
-        class: `btn btn-small${afford ? ' btn-primary' : ' btn-dim'}`,
-        'data-hint': 'upgrade',
-        onclick: () => {
-          const r = this.store.act((st, tt) => R.upgrade(st, m.id, tt));
-          if (this.fail(r)) {
-            sfx.build();
-            this.toast(`Gus is on it!`, 'good');
-          }
-        },
-      }, 'Upgrade'),
     );
   }
 
@@ -632,40 +811,49 @@ export class UI {
     if (this.placingKind) return;
     this.sheet.open('build', 'Build', () => {
       const s = this.store.state;
-      const list = h('div', { class: 'build-list' });
+      const list = h('div', { class: 'cards' });
       for (const kind of ['solar', 'greenhouse', 'galley', 'habitat'] as ModuleKind[]) {
         const def = BALANCE.modules[kind];
         const n = R.countOf(s, kind);
         const cost = R.nextBuildCost(s, kind);
+        const need = R.buildUnlockLevel(s, kind);
+        const locked = !!cost && s.level < need;
         const afford = !!cost && s.credits >= cost.credits && s.parts >= cost.parts;
-        const free = (BALANCE.grid.cols * BALANCE.grid.rows - 1) > s.modules.length;
+        const free = BALANCE.grid.cols * BALANCE.grid.rows - 1 > s.modules.length;
+        let action: Node;
+        if (!cost) action = h('span', { class: 'pill-note' }, 'All built');
+        else if (locked) action = h('span', { class: 'pill-note lock' }, icon('lock', 'ic sm'), `Level ${need}`);
+        else
+          action = h('button', {
+            class: `btn btn-small${afford ? ' btn-primary' : ' btn-dim'}`,
+            'data-hint': `build-${kind}`,
+            disabled: !free,
+            onclick: () => {
+              if (!afford) {
+                this.toast(R.needText(s, cost));
+                sfx.soft();
+                return;
+              }
+              sfx.tap();
+              this.startPlacing(kind);
+            },
+          }, cost.credits === 0 && cost.parts === 0 ? 'Free' : 'Build');
         list.append(
           h(
             'div',
-            { class: 'build-item' },
-            h('span', { class: 'swatch', style: `background:${MODULE_SWATCH[kind]}` }),
-            h('div', { class: 'build-text' }, h('b', {}, def.name), h('span', { class: 'muted small' }, ` ${n}/${def.maxCount}`), h('div', { class: 'muted small' }, MODULE_BLURB[kind])),
-            cost
-              ? h('button', {
-                  class: `btn btn-small${afford ? ' btn-primary' : ''}`,
-                  'data-hint': `build-${kind}`,
-                  disabled: !free,
-                  onclick: () => {
-                    if (!afford) {
-                      this.toast(R.needText(s, cost));
-                      sfx.soft();
-                      return;
-                    }
-                    sfx.tap();
-                    this.startPlacing(kind);
-                  },
-                }, cost.credits === 0 && cost.parts === 0 ? 'Free' : `${cost.credits}¢${cost.parts ? ` · ${cost.parts} parts` : ''}`)
-              : h('span', { class: 'muted small' }, 'All built'),
+            { class: `card build${locked || !cost ? ' muted-card' : ''}` },
+            h('img', { class: 'card-thumb', src: this.world.thumb(kind), alt: '' }),
+            h('div', { class: 'grow' },
+              h('div', { class: 'card-title' }, h('b', {}, def.name), h('span', { class: 'count' }, `${n}/${def.maxCount}`)),
+              h('div', { class: 'muted small' }, MODULE_BLURB[kind]),
+              cost && !locked ? this.cost({ credits: cost.credits, parts: cost.parts }) : null,
+            ),
+            action,
           ),
         );
       }
       return list;
-    });
+    }, { icon: 'build' });
     this.refresh();
   }
 
@@ -677,16 +865,16 @@ export class UI {
       R.syncRocket(s, t);
       const box = h('div', { class: 'panel' });
       const boost = R.activeBoost(s, t);
-      if (boost) box.append(h('p', { class: 'boost-note' }, `${boost.vehicle} launch bonus: double cargo for `, h('b', { 'data-until': boost.endsAt }), '.'));
+      if (boost) box.append(h('div', { class: 'boost-note' }, icon('rocket', 'ic'), h('span', {}, `${boost.vehicle} launch bonus: double cargo for `, h('b', { 'data-until': boost.endsAt }), '.')));
       const r = s.rocket;
       const mult = R.cargoMultiplier(s, t);
-      const cargo = `${BALANCE.rocket.cargo.credits * mult} credits and ${BALANCE.rocket.cargo.parts * mult} parts`;
+      const cargo = { credits: BALANCE.rocket.cargo.credits * mult, parts: BALANCE.rocket.cargo.parts * mult };
       if (r.status === 'home') {
         const first = s.stats.rocketsLaunched === 0;
         const trip = first ? BALANCE.rocket.firstTravelSeconds * 1000 : BALANCE.rocket.travelSeconds * R.jobSpeed(s, 'pilot') * 1000;
         box.append(
-          h('p', { class: 'lead' }, `Order a free supply rocket from Earth. It brings ${cargo}.`),
-          h('p', { class: 'muted small' }, `Trip: about ${formatTime(trip)}. Fly the Liftoff yourself to get here sooner, or let Vera auto launch. It always arrives.`),
+          this.hero(this.world.thumb('rocket'), 'Order from Earth', 'Free, and it always arrives.', this.rewardChips(cargo)),
+          h('p', { class: 'muted small' }, `Trip: about ${formatTime(trip)}. Fly the Liftoff yourself to land sooner, or let Vera auto launch.`),
           h('div', { class: 'actions' },
             h('button', { class: 'btn btn-primary', 'data-hint': 'liftoff', onclick: () => this.order(true) }, 'Liftoff!'),
             h('button', { class: 'btn', 'data-hint': 'autolaunch', onclick: () => this.order(false) }, 'Auto Launch'),
@@ -694,25 +882,27 @@ export class UI {
         );
       } else if (r.status === 'flying') {
         box.append(
-          h('p', { class: 'lead' }, 'On the way! Lands in ', h('b', { 'data-until': r.arrivesAt }), '.'),
-          h('div', { class: 'meter' }, h('i', { 'data-from': r.launchedAt, 'data-to': r.arrivesAt })),
-          h('p', { class: 'muted small' }, `Carrying ${cargo}. Close the game if you like; it lands on its own.`),
+          this.hero(this.world.thumb('rocket'), 'On the way!', h('span', {}, 'Lands in ', h('b', { 'data-until': r.arrivesAt })), this.rewardChips(cargo)),
+          h('div', { class: 'meter big' }, h('i', { 'data-from': r.launchedAt, 'data-to': r.arrivesAt })),
+          h('p', { class: 'muted small' }, 'Close the game if you like. It lands on its own.'),
         );
       } else {
         const c = R.rocketCargo(s);
         box.append(
-          h('p', { class: 'lead' }, `Touchdown! Cargo: ${c.credits} credits and ${c.parts} parts.`),
+          this.hero(this.world.thumb('rocket'), 'Touchdown!', 'Cargo waiting on the pad.', this.rewardChips(c)),
           h('div', { class: 'actions' }, h('button', { class: 'btn btn-go', 'data-hint': 'unload', onclick: () => { this.sheet.close(); this.tapPad(); } }, 'Unload')),
         );
       }
       const pods = s.pods;
       if (pods.length) {
-        const list = h('div', { class: 'recipes' }, h('h3', {}, 'Supply pods'));
+        box.append(this.label('Supply pods'));
+        const list = h('div', { class: 'cards' });
         for (const p of pods) {
           const landed = t >= p.arrivesAt;
           list.append(
-            h('div', { class: 'recipe' },
-              h('div', {}, h('b', {}, p.label), h('div', { class: 'muted small' }, `${p.cargo.credits} credits · ${p.cargo.parts} parts`)),
+            h('div', { class: 'card row' },
+              icon('parts', 'ic big'),
+              h('div', { class: 'grow' }, h('b', {}, p.label), this.rewardChips(p.cargo)),
               landed
                 ? h('button', { class: 'btn btn-small btn-go', onclick: () => { this.sheet.close(); this.tapPad(); } }, 'Collect')
                 : h('span', { class: 'muted small' }, 'Lands in ', h('b', { 'data-until': p.arrivesAt })),
@@ -721,9 +911,9 @@ export class UI {
         }
         box.append(list);
       }
-      box.append(h('p', { class: 'muted small' }, `Rockets landed: ${s.stats.rocketsLanded}. ${JOB_HELPS.pilot}`));
+      box.append(h('p', { class: 'muted small center' }, `Rockets landed: ${s.stats.rocketsLanded}. ${JOB_HELPS.pilot}`));
       return box;
-    });
+    }, { icon: 'rocket' });
     this.refresh();
   }
 
@@ -735,19 +925,84 @@ export class UI {
     if (fly) {
       openLiftoff(this, (score) => {
         const res = this.store.act((st, t) => R.applyLiftoff(st, score, t));
-        if (res.ok && res.value! > 0) this.toast(`Smooth flying! ${formatTime(res.value!)} sooner.`, 'good');
-        else this.toast('Rocket on the way!', 'good');
+        if (res.ok && res.value! > 0) this.toast(`Smooth flying! ${formatTime(res.value!)} sooner.`, 'good', 'rocket');
+        else this.toast('Rocket on the way!', 'good', 'rocket');
       });
     } else {
-      this.toast('Auto Launch! Rocket on the way.', 'good');
+      this.toast('Auto Launch! Rocket on the way.', 'good', 'rocket');
     }
   }
+
+  // ---------- Orders ----------
+
+  openOrders() {
+    this.sheet.open('orders', 'Earth Orders', () => {
+      const s = this.store.state;
+      const t = now();
+      const list = h('div', { class: 'cards' });
+      for (const o of s.orders) list.append(this.orderCard(o, t));
+      return h('div', { class: 'panel' }, h('p', { class: 'muted small' }, 'Folks on Earth would love some Moon-grown goodies. Orders never run out of time.'), list);
+    }, { icon: 'orders' });
+    this.refresh();
+  }
+
+  private orderCard(o: OrderState, t: number): Node {
+    const s = this.store.state;
+    const g = GIVERS[o.giver % GIVERS.length];
+    const color = GIVER_COLORS[o.giver % GIVER_COLORS.length];
+    if (t < o.readyAt) {
+      return h('div', { class: 'card order waiting' },
+        h('span', { class: 'avatar dim' }, icon('mail', 'ic')),
+        h('div', { class: 'grow' }, h('b', {}, 'New order on its way'), h('div', { class: 'muted small' }, 'Arrives in ', h('b', { 'data-until': o.readyAt }))),
+      );
+    }
+    const can = R.canFillOrder(s, o, t);
+    const have = (it: OrderState['items'][number]) => (it.kind === 'crop' ? s.pantry[it.id as CropId] : s.meals[it.id as RecipeId]);
+    return h(
+      'div',
+      { class: `card order${can ? ' can' : ''}` },
+      h('div', { class: 'order-top' },
+        h('span', { class: 'avatar', style: `background:${color}` }, g.name.split(' ').map((w) => w[0]).slice(0, 2).join('')),
+        h('div', { class: 'grow' }, h('b', {}, g.name), h('div', { class: 'muted small' }, g.place)),
+        h('button', { class: 'icon-btn', 'aria-label': 'Swap for a different order', title: 'Swap', onclick: () => this.swapOrder(o.id) }, icon('swap', 'ic sm')),
+      ),
+      h('div', { class: 'order-wants' },
+        ...o.items.map((it) => {
+          const n = have(it);
+          return h('div', { class: `want${n >= it.qty ? ' ok' : ''}` }, icon(ITEM_ICON[it.id], 'ic big'), h('span', { class: 'want-n' }, `${Math.min(n, it.qty)}/${it.qty}`), h('span', { class: 'want-name' }, R.itemName(it)));
+        }),
+      ),
+      h('div', { class: 'order-bottom' },
+        this.rewardChips({ credits: o.credits, parts: o.parts, xp: o.xp }),
+        h('button', { class: `btn btn-small${can ? ' btn-go' : ' btn-dim'}`, 'data-hint': can ? 'fill-order' : undefined, onclick: (e: Event) => this.fillOrder(o.id, e) }, 'Send'),
+      ),
+    );
+  }
+
+  private fillOrder(id: string, e: Event) {
+    const r = this.store.act((st, t) => R.fillOrder(st, id, t));
+    if (!this.fail(r)) return;
+    const o = r.value!;
+    this.reward(this.centerOf(e.currentTarget as Element), o.credits, o.parts);
+    sfx.chime();
+    buzz(16);
+    this.toast(`${GIVERS[o.giver % GIVERS.length].name} says thank you!`, 'good', 'heart');
+  }
+
+  private swapOrder(id: string) {
+    const r = this.store.act((st, t) => R.swapOrder(st, id, t));
+    if (!this.fail(r)) return;
+    sfx.soft();
+    this.toast(`No problem. A new order arrives in ${formatTime(BALANCE.orders.refillSeconds * 1000)}.`);
+  }
+
+  // ---------- Crew ----------
 
   openCrew(focus?: string) {
     this.sheet.open('crew', 'Your Crew', () => {
       const s = this.store.state;
       const t = now();
-      const list = h('div', { class: 'crew-list' });
+      const list = h('div', { class: 'cards' });
       for (const c of CREW) {
         const cs = s.crew.find((x) => x.id === c.id)!;
         const label = R.moodLabel(cs.mood);
@@ -755,26 +1010,29 @@ export class UI {
         list.append(
           h(
             'div',
-            { class: `crew-card${focus === c.id ? ' focus' : ''}` },
+            { class: `card crew-card${focus === c.id ? ' focus' : ''}` },
             h('div', { class: 'crew-top' },
-              h('span', { class: `job job-${c.job}` }),
-              h('div', {}, h('b', {}, c.name), h('div', { class: 'muted small' }, `${JOB_LABEL[c.job]} · ${c.quirk}`)),
-            ),
-            h('div', { class: 'crew-mood' },
-              h('span', { class: 'moodbar' }, h('i', { style: `transform:scaleX(${(cs.mood / 100).toFixed(2)})` })),
-              h('span', { class: `mood mood-${label.toLowerCase()}` }, label),
+              h('img', { class: 'crew-portrait', src: this.world.thumb(`crew-${c.job}`), alt: '' }),
+              h('div', { class: 'grow' },
+                h('b', {}, c.name),
+                h('div', { class: 'muted small' }, `${JOB_LABEL[c.job]} · ${c.quirk}`),
+                h('div', { class: 'crew-mood' },
+                  h('span', { class: 'moodbar' }, h('i', { style: `transform:scaleX(${(cs.mood / 100).toFixed(2)})` })),
+                  h('span', { class: `mood mood-${label.toLowerCase()}` }, label),
+                ),
+              ),
             ),
             h('p', { class: 'muted small' }, JOB_HELPS[c.job]),
             h('div', { class: 'btn-row' },
-              h('button', { class: 'btn btn-small', onclick: () => this.sayHi(c.id) }, hiReady ? 'Say hi' : 'Chat'),
-              h('button', { class: 'btn btn-small', onclick: () => this.snack(c.id) }, 'Share a snack'),
+              h('button', { class: `btn btn-small${hiReady ? ' btn-primary' : ''}`, onclick: () => this.sayHi(c.id) }, hiReady ? `Say hi  +${BALANCE.crew.sayHi.mood}` : 'Chat'),
+              h('button', { class: 'btn btn-small', onclick: () => this.snack(c.id) }, `Share a snack  +${BALANCE.crew.snackMood}`),
             ),
           ),
         );
       }
-      list.append(h('p', { class: 'muted small' }, 'Cheery crew work faster. Sleepy crew just go a little slower, and cheer comes back on its own while they rest.'));
+      list.append(h('p', { class: 'muted small center' }, 'Cheery crew work faster. Sleepy crew just go a little slower. Cheer comes back on its own.'));
       return list;
-    });
+    }, { icon: 'crew' });
     this.refresh();
   }
 
@@ -783,69 +1041,103 @@ export class UI {
     if (!r.ok) return;
     const c = CREW.find((x) => x.id === id)!;
     sfx.hi();
-    this.toast(`${c.name.split(' ')[0]}: "${r.value}"`);
+    this.world.crewWave(id);
+    this.toast(`${c.name.split(' ')[0]}: "${r.value}"`, 'info', 'heart');
   }
 
   private snack(id: string) {
     const r = this.store.act((st) => R.shareSnack(st, id));
     if (!this.fail(r)) return;
     sfx.plant();
+    this.world.crewWave(id);
     const c = CREW.find((x) => x.id === id)!;
-    this.toast(`${c.name.split(' ')[0]} munches some ${BALANCE.crops[r.value!].short}. Yum!`, 'good');
+    this.toast(`${c.name.split(' ')[0]} munches some ${BALANCE.crops[r.value!].short}. Yum!`, 'good', ITEM_ICON[r.value!]);
   }
 
+  // ---------- Pantry ----------
+
   openPantry() {
-    sfx.open();
     this.sheet.open('pantry', 'Pantry', () => {
       const s = this.store.state;
-      const list = h('div', { class: 'recipes' });
+      const box = h('div', { class: 'panel' });
+      const grid = h('div', { class: 'pantry-grid' });
       let any = false;
       for (const c of CROP_IDS) {
-        if (s.pantry[c] <= 0) continue;
-        any = true;
         const def = BALANCE.crops[c];
-        list.append(
-          h('div', { class: 'recipe' },
-            h('div', { class: 'row-left' }, h('span', { class: 'dot', style: `background:${hex(CROP_COLOR[c])}` }), h('b', {}, `${def.short} ×${s.pantry[c]}`), h('span', { class: 'muted small' }, ` ${def.sellPrice}¢ each`)),
-            h('button', {
-              class: 'btn btn-small',
-              onclick: () => {
-                const r = this.store.act((st) => R.sellCrop(st, c, st.pantry[c]));
-                if (this.fail(r)) {
-                  sfx.coins();
-                  this.toast(`Sent to Earth: +${r.value} credits`, 'good');
-                }
-              },
-            }, 'Sell all'),
+        const n = s.pantry[c];
+        const locked = s.level < def.unlockLevel;
+        if (n > 0) any = true;
+        grid.append(
+          h('div', { class: `pantry-item${n > 0 ? '' : ' empty'}` },
+            icon(locked ? 'lock' : ITEM_ICON[c], 'ic big'),
+            h('b', { class: 'pantry-n' }, locked ? '' : `×${n}`),
+            h('span', { class: 'small' }, def.short),
+            locked
+              ? h('span', { class: 'muted tiny' }, `Level ${def.unlockLevel}`)
+              : h('button', {
+                  class: 'btn btn-tiny',
+                  disabled: n <= 0,
+                  onclick: (e: Event) => {
+                    const r = this.store.act((st) => R.sellCrop(st, c, st.pantry[c]));
+                    if (this.fail(r)) this.reward(this.centerOf(e.currentTarget as Element), r.value!);
+                  },
+                }, `Sell ${def.sellPrice}¢`),
           ),
         );
       }
-      const box = h('div', { class: 'panel' });
-      if (!any) box.append(h('p', { class: 'lead' }, 'Nothing in the pantry yet. Harvest crops from a Greenhouse.'));
-      box.append(list);
+      box.append(this.label('Crops'), grid);
       if (any) {
         box.append(
-          h('div', { class: 'actions' }, h('button', {
-            class: 'btn btn-go',
-            onclick: () => {
-              const r = this.store.act((st) => R.sellAllCrops(st));
-              if (this.fail(r)) {
-                sfx.coins();
-                this.toast(`Sent to Earth: +${r.value} credits`, 'good');
-              }
-            },
-          }, 'Sell all crops')),
+          h('div', { class: 'actions' },
+            h('button', { class: 'btn', onclick: () => { this.sheet.close(); this.openOrders(); } }, 'See orders'),
+            h('button', {
+              class: 'btn btn-go',
+              onclick: (e: Event) => {
+                const r = this.store.act((st) => R.sellAllCrops(st));
+                if (this.fail(r)) {
+                  this.reward(this.centerOf(e.currentTarget as Element), r.value!);
+                  this.toast(`Sent to Earth: +${r.value} credits`, 'good', 'credits');
+                }
+              },
+            }, 'Sell all crops'),
+          ),
         );
+      } else {
+        box.append(h('p', { class: 'muted small center' }, 'Nothing here yet. Harvest crops from a Greenhouse.'));
       }
-      box.append(this.mealsBlock(), h('p', { class: 'muted small' }, 'Crops also make great snacks for your crew.'));
+      box.append(this.mealsBlock(), h('p', { class: 'muted small center' }, 'Tip: Earth orders pay more than selling here.'));
       return box;
-    });
+    }, { icon: 'pantry' });
     this.refresh();
   }
 
-  openBook() {
-    this.sheet.open('book', 'Collection Book', () => {
+  // ---------- Colony level and Collection Book ----------
+
+  openColony() {
+    sfx.open();
+    this.sheet.open('colony', 'Colony', () => {
       const s = this.store.state;
+      const lp = R.levelProgress(s);
+      const next = s.level + 1;
+      const unlocks = R.unlocksAt(next);
+      const box = h('div', { class: 'panel' });
+      box.append(
+        h('div', { class: 'colony-head' },
+          h('div', { class: 'big-badge' }, h('span', { class: 'big-badge-n' }, String(s.level))),
+          h('div', { class: 'grow' },
+            h('b', { class: 'hero-title' }, `Colony level ${s.level}`),
+            h('div', { class: 'meter big xp' }, h('i', { style: `transform:scaleX(${lp.frac.toFixed(3)})` })),
+            h('div', { class: 'muted small' }, `${lp.into} / ${lp.need} XP to level ${next}`),
+          ),
+        ),
+        h('div', { class: 'card next-level' },
+          h('b', {}, `Level ${next} brings`),
+          this.rewardChips(R.levelReward(next)),
+          unlocks.length ? h('div', { class: 'unlocks' }, ...unlocks.map((u) => h('span', { class: 'unlock' }, icon('star', 'ic sm'), u))) : null,
+        ),
+        h('p', { class: 'muted small' }, 'Earn XP by harvesting, filling orders, building, upgrading, landing rockets and cooking.'),
+      );
+      box.append(this.label(`Collection Book · ${s.stamps.length} of ${STAMPS.length}`));
       const grid = h('div', { class: 'stamps' });
       for (const st of STAMPS) {
         const got = s.stamps.includes(st.id);
@@ -853,17 +1145,83 @@ export class UI {
           h('div', { class: `stamp${got ? ' got' : ''}`, title: st.hint },
             h('span', { class: 'stamp-icon' }, got ? st.icon : '?'),
             h('b', {}, got ? st.title : '???'),
-            h('span', { class: 'muted small' }, st.hint),
+            h('span', { class: 'muted tiny' }, st.hint),
           ),
         );
       }
-      return h('div', {}, h('p', { class: 'muted small' }, `${s.stamps.length} of ${STAMPS.length} stamps collected.`), grid);
-    });
+      box.append(grid);
+      return box;
+    }, { icon: 'book' });
     this.refresh();
+  }
+
+  private maybeLevelUp() {
+    if (this.anyModalOpen) return;
+    const s = this.store.state;
+    if (!s.pendingLevelUps.length) return;
+    let level = 0;
+    this.store.act((st) => {
+      level = R.takeLevelUp(st) ?? 0;
+      return { ok: true };
+    });
+    if (!level) return;
+    const unlocks = R.unlocksAt(level);
+    const rw = R.levelReward(level);
+    sfx.levelUp();
+    buzz(30);
+    this.world.celebrate(window.innerWidth / 2, window.innerHeight * 0.42);
+    openModal(this, 'levelup', 'Level up', (close) => [
+      h('div', { class: 'burst' }),
+      h('div', { class: 'big-badge pop' }, h('span', { class: 'big-badge-n' }, String(level))),
+      h('h2', { class: 'modal-title' }, 'Colony level up!'),
+      h('p', { class: 'muted' }, 'Moonhaven is growing. Earth sends a gift.'),
+      this.rewardChips(rw),
+      unlocks.length ? h('div', { class: 'unlocks center' }, h('div', { class: 'section-label' }, 'New to try'), ...unlocks.map((u) => h('span', { class: 'unlock' }, icon('star', 'ic sm'), u))) : null,
+      h('div', { class: 'btn-row center' }, h('button', {
+        class: 'btn btn-primary btn-wide',
+        onclick: (e: Event) => {
+          this.reward(this.centerOf(e.currentTarget as Element), rw.credits, rw.parts);
+          close();
+        },
+      }, 'Hooray!')),
+    ].filter(Boolean) as Node[]);
+  }
+
+  // ---------- Mail ----------
+
+  openMail() {
+    const r = this.store.act((st, t) => R.openMail(st, t));
+    if (!r.ok) return;
+    const l = r.value!;
+    sfx.mail();
+    openModal(this, 'letter', 'Letter from Earth', (close) => [
+      h('div', { class: 'envelope' }, icon('mail', 'ic')),
+      h('div', { class: 'paper' },
+        h('div', { class: 'paper-stamp' }, icon('heart', 'ic')),
+        h('p', { class: 'paper-hi' }, 'Dear Moonhaven,'),
+        h('p', { class: 'paper-text' }, l.text),
+        h('p', { class: 'paper-from' }, `— ${l.from}, ${l.place}`),
+      ),
+      h('div', { class: 'section-label' }, 'Tucked inside'),
+      this.rewardChips({ credits: l.credits, parts: l.parts }),
+      h('div', { class: 'btn-row center' }, h('button', {
+        class: 'btn btn-primary btn-wide',
+        onclick: (e: Event) => {
+          this.reward(this.centerOf(e.currentTarget as Element), l.credits, l.parts);
+          close();
+        },
+      }, 'Thank you!')),
+    ]);
   }
 
   postcard() {
     this.sheet.close();
     openPostcard(this);
+  }
+
+  // ---------- Settings helpers used by the settings card ----------
+
+  get sound() {
+    return { muted: isMuted(), music: isMusicOn(), setMuted, setMusic };
   }
 }

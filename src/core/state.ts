@@ -1,7 +1,7 @@
 import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
 import { CREW } from '../config/crew';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
 export interface Cargo {
   credits: number;
@@ -64,6 +64,24 @@ export interface BoostState {
   endsAt: number;
 }
 
+export interface OrderItem {
+  kind: 'crop' | 'meal';
+  id: CropId | RecipeId;
+  qty: number;
+}
+
+export interface OrderState {
+  id: string;
+  items: OrderItem[];
+  credits: number;
+  parts: number;
+  xp: number;
+  /** Index into GIVERS. */
+  giver: number;
+  /** The order shows up at this time (a short wait after the last one was filled). */
+  readyAt: number;
+}
+
 export interface TutorialState {
   planted: boolean;
   built: boolean;
@@ -81,6 +99,8 @@ export interface Stats {
   cooked: Record<RecipeId, number>;
   realLaunchesSeen: number;
   creditsEarned: number;
+  ordersFilled: number;
+  mailRead: number;
 }
 
 export interface GameState {
@@ -103,6 +123,14 @@ export interface GameState {
   tutorial: TutorialState;
   stamps: string[];
   nextId: number;
+  /** Colony experience and level. */
+  xp: number;
+  level: number;
+  /** Levels reached that the player has not seen the celebration for yet. */
+  pendingLevelUps: number[];
+  orders: OrderState[];
+  /** When the next letter from Earth arrives. */
+  mailAt: number;
 }
 
 function zeroRecord<K extends string>(keys: readonly K[]): Record<K, number> {
@@ -154,11 +182,42 @@ export function createNewState(now: number): GameState {
       cooked: zeroRecord(RECIPE_IDS),
       realLaunchesSeen: 0,
       creditsEarned: 0,
+      ordersFilled: 0,
+      mailRead: 0,
     },
     tutorial: { planted: false, built: false, harvested: false, ordered: false, unloaded: false },
     stamps: [],
     nextId: 3,
+    xp: 0,
+    level: 1,
+    pendingLevelUps: [],
+    orders: [],
+    mailAt: now + BALANCE.mail.firstSeconds * 1000,
   };
+}
+
+/** Total XP needed to reach a level. */
+export function xpForLevel(level: number): number {
+  const t = BALANCE.levels.xp;
+  if (level <= 1) return 0;
+  if (level <= t.length) return t[level - 1];
+  return t[t.length - 1] + (level - t.length) * BALANCE.levels.after;
+}
+
+export function levelForXp(xp: number): number {
+  let l = 1;
+  while (xpForLevel(l + 1) <= xp && l < 99) l++;
+  return l;
+}
+
+/** A fair starting XP for colonies saved before levels existed. */
+function estimateXp(s: GameState): number {
+  let xp = 0;
+  for (const c of CROP_IDS) xp += (s.stats.harvested[c] ?? 0) * BALANCE.crops[c].xp;
+  xp += s.stats.rocketsLanded * BALANCE.xp.rocket;
+  xp += Math.max(0, s.modules.length - 2) * BALANCE.xp.build;
+  for (const m of s.modules) for (let l = 2; l <= m.level; l++) xp += l * BALANCE.xp.upgrade;
+  return xp;
 }
 
 /**
@@ -189,8 +248,15 @@ export function migrate(raw: unknown, now: number): GameState {
     boosts: Array.isArray(s.boosts) ? s.boosts : [],
     seenLaunchIds: Array.isArray(s.seenLaunchIds) ? s.seenLaunchIds : [],
     stamps: Array.isArray(s.stamps) ? s.stamps : [],
+    orders: Array.isArray(s.orders) ? s.orders.filter((o) => o && Array.isArray(o.items)) : [],
+    pendingLevelUps: Array.isArray(s.pendingLevelUps) ? s.pendingLevelUps : [],
   };
-  for (const n of ['credits', 'parts', 'solarBank', 'lastTick', 'createdAt', 'nextId'] as const) {
+  if (typeof s.xp !== 'number' || !Number.isFinite(s.xp)) {
+    merged.xp = s.modules ? estimateXp(merged) : 0;
+    merged.pendingLevelUps = [];
+  }
+  merged.level = levelForXp(merged.xp);
+  for (const n of ['credits', 'parts', 'solarBank', 'lastTick', 'createdAt', 'nextId', 'mailAt'] as const) {
     if (typeof merged[n] !== 'number' || !Number.isFinite(merged[n])) merged[n] = fresh[n];
   }
   // A clock that jumped backwards should never take anything away.

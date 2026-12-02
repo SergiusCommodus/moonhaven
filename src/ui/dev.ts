@@ -1,4 +1,5 @@
 import { resetClock, skipAhead } from '../core/clock';
+import { gainXp } from '../core/rules';
 import { wipeSave } from '../core/save';
 import { fireTestLaunch } from '../services/launches/testFeed';
 import { h } from './dom';
@@ -41,6 +42,23 @@ export function openDevPanel(ui: UI) {
           ui.toast('+1000 credits, +40 parts');
         },
       }, 'Add credits'),
+      h('button', {
+        class: 'btn',
+        onclick: () => {
+          ui.store.act((s) => ({ ok: true, stamps: gainXp(s, 60) }));
+          close();
+        },
+      }, 'Add 60 XP'),
+      h('button', {
+        class: 'btn',
+        onclick: () => {
+          ui.store.act((s) => {
+            s.mailAt = 0;
+            return { ok: true };
+          });
+          ui.toast('Mail is ready.');
+        },
+      }, 'Mail now'),
       h('button', {
         class: 'btn btn-danger',
         onclick: () => {

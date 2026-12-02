@@ -22,4 +22,9 @@ export const STAMPS: StampDef[] = [
   { id: 'meal-cooked', title: 'Chef of the Moon', hint: 'Cook a meal in the Galley', icon: '🍽️' },
   { id: 'all-cheery', title: 'Happy Crew', hint: 'Get all three crew Cheery at once', icon: '😊' },
   { id: 'rockets-10', title: 'Frequent Flyer', hint: 'Land 10 rockets', icon: '🛰️' },
+  { id: 'order-first', title: 'Special Order', hint: 'Fill an order from Earth', icon: '📦' },
+  { id: 'orders-10', title: 'Earth’s Favorite', hint: 'Fill 10 orders from Earth', icon: '🌎' },
+  { id: 'mail-first', title: 'You’ve Got Mail', hint: 'Open a letter from Earth', icon: '💌' },
+  { id: 'level-5', title: 'Growing Town', hint: 'Reach colony level 5', icon: '🏡' },
+  { id: 'level-10', title: 'Moon Metropolis', hint: 'Reach colony level 10', icon: '🌆' },
 ];

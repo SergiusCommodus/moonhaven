@@ -82,6 +82,12 @@ export class Hints {
       const p = ui.world.padScreenPos();
       return { ...p, label: 'Unload!' };
     }
+    // First Earth order: show the way once the pantry can fill one.
+    if (tut.harvested && s.stats.ordersFilled === 0 && R.fillableOrders(s, t) > 0) {
+      if (sheet === 'orders') return this.dom('fill-order', 'Send it to Earth');
+      if (sheet) return null;
+      return this.dom('bar-orders', 'An order you can fill!');
+    }
     return null;
   }
 

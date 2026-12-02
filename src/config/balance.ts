@@ -36,6 +36,9 @@ export const BALANCE = {
       firstGrowSeconds: 60,
       sellPrice: 8,
       unlockGreenhouseLevel: 1,
+      /** Colony level needed to grow it. */
+      unlockLevel: 1,
+      xp: 1,
     },
     lettuce: {
       name: 'Grow Light Lettuce',
@@ -43,6 +46,8 @@ export const BALANCE = {
       growSeconds: 2 * HOUR,
       sellPrice: 28,
       unlockGreenhouseLevel: 1,
+      unlockLevel: 2,
+      xp: 3,
     },
     strawberry: {
       name: 'Moon Strawberries',
@@ -50,6 +55,8 @@ export const BALANCE = {
       growSeconds: 8 * HOUR,
       sellPrice: 90,
       unlockGreenhouseLevel: 1,
+      unlockLevel: 4,
+      xp: 8,
     },
     pumpkin: {
       name: 'Starlight Pumpkins',
@@ -57,6 +64,8 @@ export const BALANCE = {
       growSeconds: 12 * HOUR,
       sellPrice: 140,
       unlockGreenhouseLevel: 2,
+      unlockLevel: 6,
+      xp: 12,
     },
   },
 
@@ -66,6 +75,8 @@ export const BALANCE = {
       maxCount: 1,
       /** Cost of the 1st, 2nd, 3rd... building of this kind. */
       buildCost: [{ credits: 0, parts: 0 }],
+      /** Colony level needed for the 1st, 2nd... building of this kind. */
+      unlockLevel: [1],
       buildSeconds: [5],
       /** Crew mood recovered per hour, by Habitat level (index 0 = level 1). */
       moodPerHour: [10, 14, 18, 23, 30],
@@ -78,6 +89,7 @@ export const BALANCE = {
         { credits: 250, parts: 5 },
         { credits: 600, parts: 12 },
       ],
+      unlockLevel: [1, 3, 5],
       buildSeconds: [5, 2 * MIN, 10 * MIN],
       /** Growing spots by Greenhouse level. */
       plots: [2, 3, 4, 5, 6],
@@ -91,6 +103,7 @@ export const BALANCE = {
         { credits: 400, parts: 8 },
         { credits: 900, parts: 15 },
       ],
+      unlockLevel: [1, 2, 4, 6],
       buildSeconds: [10, 2 * MIN, 10 * MIN, 30 * MIN],
       /** Moon Credits earned per hour by one Solar Farm, by level. */
       creditsPerHour: [30, 45, 65, 90, 120],
@@ -99,6 +112,7 @@ export const BALANCE = {
       name: 'Galley',
       maxCount: 1,
       buildCost: [{ credits: 300, parts: 6 }],
+      unlockLevel: [3],
       buildSeconds: [3 * MIN],
     },
   },
@@ -155,6 +169,43 @@ export const BALANCE = {
     cargoMultiplier: 2,
     /** A free supply pod lands soon after a real launch. */
     supplyDrop: { credits: 100, parts: 5, arriveSeconds: 25 },
+  },
+
+  /** Colony experience. Everything you do earns a little. */
+  xp: {
+    build: 10,
+    /** Per level reached by the upgrade. */
+    upgrade: 6,
+    rocket: 5,
+    cook: 4,
+    mail: 3,
+  },
+
+  levels: {
+    /** Total XP needed to reach each level. Index 0 = level 1. After the table, each level needs `after` more. */
+    xp: [0, 15, 50, 110, 200, 330, 500, 720, 1000, 1350, 1800, 2350, 3000],
+    after: 750,
+    /** Gift for reaching a new level, times the level number. */
+    reward: { credits: 40, parts: 2 },
+  },
+
+  /** Earth orders: friendly requests for crops and meals. They never expire. */
+  orders: {
+    slots: 3,
+    /** A new order arrives this long after you fill or swap one. */
+    refillSeconds: 6 * MIN,
+    /** Orders pay this much more than selling in the pantry. */
+    rewardMultiplier: 1.6,
+    /** Parts are added to some orders. */
+    partsChance: 0.45,
+  },
+
+  /** Mail from Earth: a little letter with a gift, a few times a day. */
+  mail: {
+    firstSeconds: 2 * MIN,
+    everySeconds: 6 * HOUR,
+    credits: [30, 90],
+    parts: [1, 4],
   },
 
   galley: {

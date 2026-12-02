@@ -1,7 +1,7 @@
-import '@fontsource/righteous';
+﻿import '@fontsource/righteous';
 import './ui/styles.css';
 import { Application } from 'pixi.js';
-import { sfx } from './audio/sound';
+import { sfx, startMusic } from './audio/sound';
 import { BALANCE } from './config/balance';
 import { now } from './core/clock';
 import * as R from './core/rules';
@@ -159,6 +159,7 @@ async function start() {
   });
   window.addEventListener('pagehide', () => store.save());
 
+  document.addEventListener('pointerdown', () => startMusic(), { once: true });
   ui.refresh();
   const boot = document.getElementById('boot');
   if (boot) {
@@ -173,6 +174,13 @@ async function start() {
   }
   // Handy for automated checks.
   (window as unknown as { moonhaven: unknown }).moonhaven = { store, world, ui };
+}
+
+// Works offline after the first visit (only on the real site, not while developing).
+if ('serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`sw.js`).catch(() => {});
+  });
 }
 
 start().catch((err) => {
