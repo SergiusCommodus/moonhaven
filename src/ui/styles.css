@@ -837,6 +837,34 @@ p {
 }
 
 /* ---------- Greenhouse ---------- */
+.gfx-set {
+  margin: 10px 0 4px;
+}
+.gfx-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+.gfx-chip {
+  flex: 1 1 auto;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: var(--card);
+  font-weight: 700;
+  font-size: 13px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s var(--spring);
+}
+.gfx-chip:active {
+  transform: scale(0.95);
+}
+.gfx-chip.sel {
+  border-color: var(--gold);
+  background: #3a2f6e;
+  box-shadow: 0 3px 0 var(--gold-d);
+}
 .chips {
   display: grid;
   grid-template-columns: repeat(2, 1fr);

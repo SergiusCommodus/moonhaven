@@ -46,5 +46,6 @@ export function createWorld3D(container: HTMLElement, reduced: boolean, handlers
     resizeCanvas() {
       /* World3D.resize sizes the canvas */
     },
+    warmUp: (state, now) => world.warmUp(state, now),
   };
 }

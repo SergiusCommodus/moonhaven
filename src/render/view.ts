@@ -56,4 +56,6 @@ export interface WorldDriver {
   start(onFrame: (dtMs: number) => void): void;
   setMaxFps(fps: number): void;
   resizeCanvas(w: number, h: number): void;
+  /** Optional: get the first picture ready before the loading screen hides. */
+  warmUp?(state: GameState, now: number): Promise<void>;
 }

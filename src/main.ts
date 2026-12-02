@@ -186,6 +186,10 @@ async function start() {
   uiEl.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest?.('button')) sfx.click();
   });
+  if (driver.warmUp) {
+    bootStep('Warming up the engines…', 0.9);
+    await driver.warmUp(store.state, now());
+  }
   ui.refresh();
   bootStep('Ready!', 1);
   const boot = document.getElementById('boot');

@@ -2,6 +2,7 @@ import { isMuted, isMusicOn, setMuted, setMusic, sfx, startMusic } from '../audi
 import { resetClock } from '../core/clock';
 import { wipeSave } from '../core/save';
 import { storage } from '../platform/storage';
+import { getGfxChoice, LEVEL_LABEL, setGfxChoice, type GfxChoice } from '../render/quality';
 import { h, icon, type IconName } from './dom';
 import type { UI } from './App';
 import { openModal } from './modal';
@@ -23,7 +24,37 @@ function toggle(ic: IconName, label: string, sub: string, get: () => boolean, se
   return h('div', { class: 'set-row' }, h('span', { class: 'set-ic' }, icon(ic)), h('div', { class: 'grow' }, h('b', {}, label), h('div', { class: 'muted tiny' }, sub)), sw);
 }
 
-/** Settings: sound, music, buzz, help, privacy and starting over. */
+/** Graphics: Auto, High, Medium, Low or Classic 2D. Changing it saves and reloads. */
+function graphicsRow(ui: UI): HTMLElement {
+  const cur = getGfxChoice();
+  const choices: GfxChoice[] = ['auto', 'high', 'medium', 'low', 'classic'];
+  const sub = cur === 'classic' ? 'The flat 2D look, lightest on battery' : cur === 'auto' ? 'Picks the best look this device can run smoothly' : 'Lower looks simpler but runs cooler';
+  return h('div', { class: 'gfx-set' },
+    h('div', { class: 'set-row' }, h('span', { class: 'set-ic' }, icon('star')), h('div', { class: 'grow' }, h('b', {}, 'Graphics'), h('div', { class: 'muted tiny' }, sub))),
+    h('div', { class: 'gfx-chips', role: 'radiogroup', 'aria-label': 'Graphics' },
+      ...choices.map((c) =>
+        h('button', {
+          class: `gfx-chip${c === cur ? ' sel' : ''}`,
+          role: 'radio',
+          'aria-checked': String(c === cur),
+          onclick: () => {
+            if (c === cur) return;
+            setGfxChoice(c);
+            try {
+              localStorage.removeItem('moonhaven.gfxAuto');
+            } catch {
+              /* private mode */
+            }
+            ui.store.save();
+            window.location.reload();
+          },
+        }, LEVEL_LABEL[c]),
+      ),
+    ),
+  );
+}
+
+/** Settings: sound, music, buzz, graphics, help, privacy and starting over. */
 export function openSettings(ui: UI) {
   sfx.open();
   const m = openModal(ui, 'settings', 'Settings', (close) => [
@@ -36,6 +67,7 @@ export function openSettings(ui: UI) {
       }),
       toggle('heart', 'Buzz', 'Tiny phone buzzes on taps', () => storage.get(HAPTICS_KEY) !== '0', (v) => storage.set(HAPTICS_KEY, v ? '1' : '0')),
     ),
+    graphicsRow(ui),
     h('div', { class: 'set-links' },
       h('button', { class: 'btn btn-small', onclick: () => { close(); showHelp(ui); } }, icon('help', 'ic sm'), 'How to play'),
       h('button', { class: 'btn btn-small', onclick: () => { close(); showAbout(ui); } }, icon('book', 'ic sm'), 'About & privacy'),

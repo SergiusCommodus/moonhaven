@@ -26,6 +26,8 @@ import { buildTerrain, groundHeight, TILE, type Terrain } from './terrain';
 const CROP_HEX: Record<string, number> = { potato: 0xc9955a, lettuce: 0x6fd36b, strawberry: 0xe8475f, pumpkin: 0xf08a24 };
 const DAY_CYCLE = 12 * 60;
 const LAND_SECONDS = 11;
+/** Buildings drawn a little larger than their 2-unit tile feels right from this distance. */
+const BSCALE = 1.2;
 const DROP_FALL_MS = 6000;
 const PARK = new THREE.Vector3(6.4, 0, -6.6);
 const BY_PAD = new THREE.Vector3(5.75, 0, -3.6);
@@ -595,9 +597,10 @@ export class World3D implements WorldView {
     }
     // Every model faces the camera a little, so fronts and doors read well.
     model.root.rotation.y = m.kind === 'solar' ? 0 : -0.12 * (m.col - 2);
+    model.root.scale.setScalar(BSCALE);
     v.holder.add(model.root);
     v.model = model;
-    v.height = model.height;
+    v.height = model.height * BSCALE;
   }
 
   private syncModules(state: GameState, now: number, dt: number, ctx: M.AnimCtx) {
@@ -635,7 +638,7 @@ export class World3D implements WorldView {
       const upgrading = !building && isBusy(m, now);
       if ((building || upgrading) && !v.site) {
         v.site = M.scaffold(this.mats);
-        v.site.model.root.scale.set(1, 0.01, 1);
+        v.site.model.root.scale.set(BSCALE, 0.01, BSCALE);
         v.root.add(v.site.model.root);
         v.siteOut = -1;
       }
@@ -667,7 +670,7 @@ export class World3D implements WorldView {
             v.site = null;
           }
         }
-        if (v.site) v.site.model.root.scale.set(1, Math.max(0.01, sy), 1);
+        if (v.site) v.site.model.root.scale.set(BSCALE, Math.max(0.01, sy) * BSCALE, BSCALE);
       } else v.bar.sprite.visible = false;
 
       // Crops
@@ -892,7 +895,7 @@ export class World3D implements WorldView {
         const dir = ahead.sub(p).normalize();
         R.root.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), dir.negate().negate());
         const dist = p.distanceTo(this.rig.camera.position);
-        R.root.scale.setScalar(Math.max(1, dist * 0.02));
+        R.root.scale.setScalar(Math.max(1, dist * 0.009));
         M.setFlame(R, 0.55, this.time, 0.7);
       } else {
         // Landing: a retro burn on the way down, then dust and a soft touchdown.
@@ -1555,6 +1558,17 @@ export class World3D implements WorldView {
       this.slowWindows = 0;
       this.setLevel(this.level === 'high' ? 'medium' : 'low');
     }
+  }
+
+  /** Build all shaders before the loading screen goes away, so the first frame is not blank. */
+  async warmUp(state: GameState, now: number) {
+    this.update(state, now, 16);
+    try {
+      await Promise.race([this.renderer.compileAsync(this.scene, this.rig.camera), new Promise((r) => setTimeout(r, 6000))]);
+    } catch {
+      /* compile on first draw instead */
+    }
+    this.render();
   }
 
   /** Change quality on the fly. */

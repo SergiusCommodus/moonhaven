@@ -108,6 +108,9 @@ export function later(ms: number, fn: () => void) {
 export function buzz(ms = 8) {
   try {
     if (localStorage.getItem('moonhaven.haptics') === '0') return;
+    // Browsers only allow buzzes after the player has tapped the page.
+    const act = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+    if (act && !act.hasBeenActive) return;
     navigator.vibrate?.(ms);
   } catch {
     /* not supported */

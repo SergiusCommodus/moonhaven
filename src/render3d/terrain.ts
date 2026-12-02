@@ -153,7 +153,7 @@ export function buildTerrain(q: Quality, mats: Mats): Terrain {
   const S = 1024;
   const slabTex = canvasTexture(S, S, (c) => {
     const k = S / (half * 2);
-    c.fillStyle = '#c9c1d6';
+    c.fillStyle = '#958aa6';
     c.fillRect(0, 0, S, S);
     // Poured texture (painted small, then stretched: soft and cheap)
     const N = 256;
@@ -181,8 +181,8 @@ export function buildTerrain(q: Quality, mats: Mats): Terrain {
     c.lineCap = 'round';
     for (let i = 0; i <= 5; i++) {
       const v = toPx((i - 2.5) * TILE);
-      c.strokeStyle = 'rgba(244,238,252,0.55)';
-      c.lineWidth = 0.34 * k;
+      c.strokeStyle = 'rgba(246,232,210,0.5)';
+      c.lineWidth = 0.26 * k;
       c.beginPath();
       c.moveTo(v, toPx(-5));
       c.lineTo(v, toPx(5));
