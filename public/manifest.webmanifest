@@ -1,0 +1,17 @@
+{
+  "name": "Moonhaven",
+  "short_name": "Moonhaven",
+  "description": "A cozy retro Moon colony. Grow space potatoes, fill orders from Earth and keep your crew cheery.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0A1F",
+  "theme_color": "#0B0A1F",
+  "categories": ["games", "casual"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
