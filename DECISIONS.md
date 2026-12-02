@@ -96,3 +96,6 @@ All game numbers live in one file: `src/config/balance.ts`. Crew names and lines
 - **The Moon Man peeks in about every 22 minutes of play** (first after 6 minutes), only while the game is open. His gift cycles credits, parts, keepsake and is printed on him before you tap.
 - **Events run on the player's local dates** and count only what happens after the colony first sees the event. Missing an event loses nothing; it just ends.
 - **New Crater keeps the whole crew** (they are the heart of the game), stamps, keepsakes, packages and goals. Buildings, money, level and pantry start fresh. It waits if the rover is out, so no finds are lost. The last 10 old colonies are kept as snapshots.
+- **No free text between players.** Postcards are preset ids checked by the database; visits are read-only with a once-a-day wave. Nothing to moderate.
+- **Points are set on the server.** The client only says what happened (`record_action(kind, time)`); the function picks the points, rejects odd times and too-fast actions, and caps 600 points an hour.
+- **Friends are sample data for now**, clearly labelled in the tab. The two service exports at the bottom of `src/services/social.ts` are the only lines to change when Supabase is ready.

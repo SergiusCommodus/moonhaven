@@ -13,7 +13,7 @@ import { bump, Counter, flyTo } from './fly';
 import { Hints } from './hints';
 import { openLiftoff } from './liftoff';
 import { openModal } from './modal';
-import { openPostcard } from './postcard';
+import { enterPhotoMode } from './photo';
 import { openSettings } from './settings';
 import { Sheet } from './sheet';
 import { tickTimers } from './timers';
@@ -22,6 +22,7 @@ import { LiveLayer } from './live';
 import { hubNote, openHub } from './hub';
 import { MoonManPeek } from './goals';
 import { applyEventTheme, craterBlock } from './eventsui';
+import './friends';
 import { moduleExtras } from './modextras';
 import { fillableOnBoards, ordersPanel, rocketWindowBlock, type BoardTab } from './boards';
 
@@ -144,7 +145,7 @@ export class UI {
         this.mailBtn,
         this.levelBtn,
         this.hubBtn,
-        h('button', { class: 'round-btn', 'aria-label': 'Take a postcard', onclick: () => this.postcard() }, icon('postcard')),
+        h('button', { class: 'round-btn', 'aria-label': 'Photo mode', 'data-hint': 'photo', onclick: () => this.postcard() }, icon('camera')),
         h('button', { class: 'round-btn', 'aria-label': 'Settings', onclick: () => openSettings(this) }, icon('settings')),
       ),
     );
@@ -1278,8 +1279,7 @@ export class UI {
   }
 
   postcard() {
-    this.sheet.close();
-    openPostcard(this);
+    enterPhotoMode(this);
   }
 
   // ---------- Settings helpers used by the settings card ----------

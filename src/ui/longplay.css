@@ -766,3 +766,118 @@
 .mm-solar { background: #2f3f7a; }
 .mm-galley { background: #6a4a16; }
 .mm-habitat { background: #6a2a4c; }
+
+/* ---------- Photo mode ---------- */
+.photo-mode .hud,
+.photo-mode .bar,
+.photo-mode .toasts,
+.photo-mode .live-card,
+.photo-mode .moonman,
+.photo-mode .need-layer,
+.photo-mode .banner,
+.photo-mode .hint,
+.photo-mode .speech,
+.photo-mode .placebar {
+  display: none !important;
+}
+.photo-bar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(480px, calc(100% - 24px));
+  padding: 10px;
+  border-radius: 20px;
+  background: rgba(11, 10, 31, 0.72);
+  backdrop-filter: blur(8px);
+  transform: translateX(-50%);
+  pointer-events: auto;
+  animation: need-in 0.35s var(--spring);
+}
+.photo-frames {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+  overflow-x: auto;
+}
+.photo-frame {
+  flex: 1 0 auto;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 3px solid var(--edge);
+  background: var(--paper);
+  color: var(--ink);
+  font: 800 12px Righteous, system-ui, sans-serif;
+}
+.photo-frame.sel {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+.photo-actions {
+  display: flex;
+  gap: 10px;
+}
+.photo-snap {
+  min-width: 130px;
+}
+.photo-tip {
+  margin: 0;
+  color: var(--muted);
+}
+.photo-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: #fff;
+  pointer-events: none;
+  animation: flash 0.45s ease-out forwards;
+}
+@keyframes flash {
+  to {
+    opacity: 0;
+  }
+}
+
+/* ---------- Friends ---------- */
+.crew-board {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+.crew-board li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+}
+.crew-board li.you {
+  background: rgba(31, 184, 160, 0.2);
+}
+.crew-board .rank {
+  width: 22px;
+  color: var(--gold-l);
+  font-weight: 900;
+}
+.friend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.friend-ic {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--panel-3);
+  font-weight: 900;
+}
+.btn-row.wrap {
+  flex-wrap: wrap;
+}

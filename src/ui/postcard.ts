@@ -6,7 +6,7 @@ import { h } from './dom';
 import type { UI } from './App';
 
 /** Make a vintage postcard picture of the colony to save or share. */
-export async function openPostcard(ui: UI) {
+export async function openPostcard(ui: UI, frameId = 'greetings') {
   sfx.open();
   let shot: ReturnType<UI['world']['snapshot']>;
   try {
@@ -20,7 +20,7 @@ export async function openPostcard(ui: UI) {
   } catch {
     /* font is optional */
   }
-  const card = compose(shot, ui);
+  const card = compose(shot, ui, FRAMES.find((f) => f.id === frameId) ?? FRAMES[0]);
   const blob = await new Promise<Blob | null>((res) => card.toBlob(res, 'image/png'));
   if (!blob) {
     ui.toast('Could not make the postcard.');
@@ -58,7 +58,27 @@ export async function openPostcard(ui: UI) {
   });
 }
 
-function compose(snap: ReturnType<UI['world']['snapshot']>, ui: UI): HTMLCanvasElement {
+/** Retro postcard frames for photo mode. */
+export interface Frame {
+  id: string;
+  name: string;
+  paper: string;
+  line1: string;
+  line2: string;
+  edge: string;
+  ink: string;
+  date: string;
+  hello: string;
+}
+
+export const FRAMES: Frame[] = [
+  { id: 'greetings', name: 'Greetings', paper: '#FFF4E0', line1: '#D2558E', line2: '#7C5CFF', edge: '#D99A2B', ink: '#1A1533', date: '#B07A1C', hello: 'Greetings from' },
+  { id: 'atomic', name: 'Atomic Age', paper: '#DFF5EE', line1: '#1FB8A0', line2: '#E2573B', edge: '#1FB8A0', ink: '#16302B', date: '#2D7F6E', hello: 'Wish you were here at' },
+  { id: 'night', name: 'Night Drive', paper: '#1A1533', line1: '#FF8FB8', line2: '#8FF0DC', edge: '#FF8FB8', ink: '#FFF4E0', date: '#E8C25A', hello: 'Starry nights in' },
+  { id: 'holiday', name: 'Holiday', paper: '#F7EFE0', line1: '#B8323A', line2: '#2E6B47', edge: '#E8C25A', ink: '#3A1F1F', date: '#B8323A', hello: 'Season’s greetings from' },
+];
+
+function compose(snap: ReturnType<UI['world']['snapshot']>, ui: UI, f: Frame): HTMLCanvasElement {
   const { canvas: shot, focus } = snap;
   const tall = focus.w / focus.h < 1;
   const m = 44;
@@ -74,7 +94,7 @@ function compose(snap: ReturnType<UI['world']['snapshot']>, ui: UI): HTMLCanvasE
   cv.height = H;
   const c = cv.getContext('2d')!;
   // Cream card with a rounded photo window
-  c.fillStyle = '#FFF4E0';
+  c.fillStyle = f.paper;
   c.fillRect(0, 0, W, H);
   c.save();
   c.beginPath();
@@ -103,19 +123,25 @@ function compose(snap: ReturnType<UI['world']['snapshot']>, ui: UI): HTMLCanvasE
   c.drawImage(shot, sx, sy, sw, sh, m, top, pw, ph);
   c.restore();
   c.lineWidth = 6;
-  c.strokeStyle = '#D99A2B';
+  c.strokeStyle = f.edge;
   c.beginPath();
   c.roundRect(m, top, pw, ph, 28);
   c.stroke();
 
   // Title
   c.textAlign = 'left';
-  c.fillStyle = '#D2558E';
+  c.fillStyle = f.line1;
   c.font = '40px Righteous, system-ui, sans-serif';
-  c.fillText('Greetings from', m + 6, 66);
-  c.fillStyle = '#7C5CFF';
-  c.font = '76px Righteous, system-ui, sans-serif';
-  c.fillText('MOONHAVEN', m, 132);
+  c.fillText(f.hello, m + 6, 66);
+  c.fillStyle = f.line2;
+  const title = (ui.store.state.colonyName || 'Moonhaven').toUpperCase();
+  let size = 76;
+  c.font = `${size}px Righteous, system-ui, sans-serif`;
+  while (c.measureText(title).width > W - m * 2 - 160 && size > 36) {
+    size -= 4;
+    c.font = `${size}px Righteous, system-ui, sans-serif`;
+  }
+  c.fillText(title, m, 132);
 
   // Stamp
   const sx0 = W - m - 130;
@@ -154,10 +180,10 @@ function compose(snap: ReturnType<UI['world']['snapshot']>, ui: UI): HTMLCanvasE
   const day = Math.max(1, Math.floor((now() - s.createdAt) / 86_400_000) + 1);
   const names = CREW.map((x) => x.name.split(' ')[0]);
   c.textAlign = 'left';
-  c.fillStyle = '#1A1533';
+  c.fillStyle = f.ink;
   c.font = '30px Righteous, system-ui, sans-serif';
   c.fillText(`Colony day ${day}. Love from ${names[0]}, ${names[1]} & ${names[2]}.`, m + 4, H - 62);
-  c.fillStyle = '#B07A1C';
+  c.fillStyle = f.date;
   c.font = '22px system-ui, sans-serif';
   c.fillText(new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), m + 4, H - 28);
   return cv;
