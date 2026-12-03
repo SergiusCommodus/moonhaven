@@ -48,19 +48,39 @@ export function disc(ctx: C2, x: number, y: number, r: number) {
 
 /** A soft round glow (an ellipse when ry differs), fading out from the middle. */
 export function glow(ctx: C2, x: number, y: number, rx: number, ry: number, color: string, a: number, rot = 0, outer?: string) {
-  if (a <= 0 || rx <= 0) return;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-  ctx.scale(1, ry / rx);
-  const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-  g.addColorStop(0, rgba(color, a));
-  g.addColorStop(0.5, rgba(outer ?? color, outer ? a * 0.17 : a * 0.35));
+  if (a <= 0 || rx <= 0 || ry <= 0) return;
+  const img = glowSprite(color, outer);
+  const base = ctx.globalAlpha;
+  ctx.globalAlpha = base * Math.min(1, a);
+  if (rot) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.drawImage(img, -rx, -ry, rx * 2, ry * 2);
+    ctx.restore();
+  } else {
+    ctx.drawImage(img, x - rx, y - ry, rx * 2, ry * 2);
+  }
+  ctx.globalAlpha = base;
+}
+
+/** Glows are drawn from small pictures made once per color: much quicker than a gradient each time. */
+const GLOWS = new Map<string, HTMLCanvasElement>();
+function glowSprite(color: string, outer?: string): HTMLCanvasElement {
+  const key = color + (outer ?? '');
+  let c = GLOWS.get(key);
+  if (c) return c;
+  c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const x = c.getContext('2d')!;
+  const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, rgba(color, 1));
+  g.addColorStop(0.5, rgba(outer ?? color, outer ? 0.17 : 0.35));
   g.addColorStop(1, rgba(outer ?? color, 0));
-  ctx.fillStyle = g;
-  disc(ctx, 0, 0, rx);
-  ctx.fill();
-  ctx.restore();
+  x.fillStyle = g;
+  x.fillRect(0, 0, 64, 64);
+  GLOWS.set(key, c);
+  return c;
 }
 
 // ---------- stars (Starfield.tsx: three layers, white with a few violet and cyan, a quarter twinkle) ----------
@@ -71,13 +91,13 @@ const LAYERS = [
   { share: 0.1, size: [1.8, 2.4], alpha: [0.65, 0.95], v: 5 },
 ] as const;
 
-export function makeStars(seed: number, n: number, h: number): Star[] {
+export function makeStars(seed: number, n: number, h: number, w: number = W): Star[] {
   const r = rng(seed);
   return Array.from({ length: n }, () => {
     const p = r();
     const L = p < LAYERS[0].share ? LAYERS[0] : p < LAYERS[0].share + LAYERS[1].share ? LAYERS[1] : LAYERS[2];
     return {
-      x: r() * W,
+      x: r() * w,
       y: r() * h,
       s: L.size[0] + r() * (L.size[1] - L.size[0]),
       o: L.alpha[0] + r() * (L.alpha[1] - L.alpha[0]),

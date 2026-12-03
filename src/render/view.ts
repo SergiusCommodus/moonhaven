@@ -9,6 +9,8 @@ export interface WorldHandlers {
   onCrew(id: string): void;
   onEarth(): void;
   onPlace(col: number, row: number): void;
+  /** A misty zone around the base was tapped. */
+  onZone(id: string): void;
 }
 
 export interface ScreenPos {
@@ -21,10 +23,7 @@ export interface Snapshot {
   focus: { x: number; y: number; w: number; h: number };
 }
 
-/**
- * The picture of the colony. Two versions exist: the 3D world (Three.js) and
- * Classic 2D (PixiJS). The screens only talk to this shape, so either can be used.
- */
+/** The picture of the colony: the 2D Star System world (render2d). The screens only talk to this shape. */
 export interface WorldView {
   setReducedMotion(r: boolean): void;
   resize(w: number, h: number, safeTop: number, safeBottom: number): void;
@@ -46,12 +45,20 @@ export interface WorldView {
   focus(moduleId: string | null): void;
   /** The rocket was unloaded: play the launch home. */
   launchHome(): void;
+  /** A zone was just opened: lift the mist and cut the ribbon. */
+  zoneFx(id: string): void;
+  /** Where a zone sits on screen, for hints. */
+  zoneScreenPos(id: string): ScreenPos | null;
+  /** Glide back to the whole base. */
+  home(): void;
+  /** True when the camera shows the whole base. */
+  atHome(): boolean;
 }
 
 /** A running world plus the bits main.ts needs to drive it. */
 export interface WorldDriver {
   world: WorldView;
-  kind: '3d' | 'classic';
+  kind: '2d';
   /** Starts calling onFrame once per drawn frame. */
   start(onFrame: (dtMs: number) => void): void;
   setMaxFps(fps: number): void;

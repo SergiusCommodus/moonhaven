@@ -1056,3 +1056,46 @@
 .live-card:not([hidden]) ~ .first-steps {
   top: calc(env(safe-area-inset-top, 0px) + 150px);
 }
+
+/* ---------- Astro Colony: home button and zones ---------- */
+.home-btn {
+  position: fixed;
+  right: 12px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: 6;
+  animation: pop-in 0.35s var(--spring) both;
+}
+.modal-open .home-btn {
+  display: none;
+}
+.zone-panel p {
+  margin: 0 0 10px;
+}
+.zone-gives {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(63, 217, 154, 0.1);
+  border: 1px solid rgba(63, 217, 154, 0.35);
+}
+.zone-needs {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: grid;
+  gap: 6px;
+}
+.zone-needs li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--muted);
+}
+.zone-needs li.ok {
+  color: var(--ink);
+}
+.zone-needs li.ok .ic {
+  color: var(--free, #3fd99a);
+}

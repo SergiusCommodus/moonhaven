@@ -4,7 +4,7 @@
  * that is off screen does not draw.
  */
 import { astroMarkSvg } from '../ui/mark';
-import { H, W, type Scene } from './draw';
+import { H, W, type Scene } from '../render2d/kit';
 import { sceneA, sceneB, sceneC } from './scenes';
 
 const LOOKS: { id: string; name: string; line: string; make: () => Scene }[] = [

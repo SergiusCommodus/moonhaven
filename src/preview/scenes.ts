@@ -7,7 +7,7 @@ import {
   BASE, CREW, FONT, H, N, TAU, W, disc, drawIcon, drawStars, dust, flame, glow, litFill, loopPath, makeCraters,
   makeStars, planet, planetBody, rgba, rocketAt, rr, tile, tileStar, toneGrad, walker,
   type C2, type Crater, type RocketState, type Scene, type Spot,
-} from './draw';
+} from '../render2d/kit';
 import { TONES } from '../ui/theme';
 
 type Proj = (x: number, d: number) => { X: number; Y: number; k: number };

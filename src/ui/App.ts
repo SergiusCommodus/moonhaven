@@ -27,6 +27,9 @@ import { FirstSteps, HarvestSwipes } from './firststeps';
 import { moduleExtras } from './modextras';
 import { fillableOnBoards, ordersPanel, rocketWindowBlock, type BoardTab } from './boards';
 import { skyPage, syncLook } from './brand';
+import { zoneDef } from '../config/zones';
+import { SKY_SIGHTS } from '../config/sky';
+import { maxCountOf, openTiles, takeNewSights, zoneNeeds } from '../core/zones';
 import type { Tone } from './theme';
 
 const MODULE_BLURB: Record<ModuleKind, string> = {
@@ -63,6 +66,8 @@ export class UI {
   private partsN!: Counter;
   private boostChip!: HTMLElement;
   private mailBtn!: HTMLButtonElement;
+  private homeBtn!: HTMLButtonElement;
+  private skyCheckAt = 0;
   private hubBtn!: HTMLButtonElement;
   private hubNote!: HTMLElement;
   private levelBtn!: HTMLButtonElement;
@@ -147,6 +152,9 @@ export class UI {
     this.hubNote = h('span', { class: 'badge', hidden: true });
     this.hubBtn = h('button', { class: 'round-btn tile tone-bill hub-btn', 'aria-label': 'Moon Life: goals, rover and gifts', 'data-hint': 'hub', onclick: () => openHub(this) }, icon('target'), this.hubNote) as HTMLButtonElement;
     this.mailBtn = h('button', { class: 'round-btn tile tone-report mail-btn', hidden: true, 'aria-label': 'Mail from Earth', onclick: () => this.openMail() }, icon('mail')) as HTMLButtonElement;
+
+    this.homeBtn = h('button', { class: 'round-btn tile tone-plan home-btn', hidden: true, 'aria-label': 'Back to the whole base', onclick: () => { sfx.tap(); this.world.home(); } }, icon('home')) as HTMLButtonElement;
+    this.root.append(this.homeBtn);
 
     this.hud = h(
       'div',
@@ -258,6 +266,13 @@ export class UI {
 
   /** Called every animation frame. */
   frame() {
+    const away = !this.world.atHome() && !this.sheet.isOpen && !this.placingKind;
+    if (this.homeBtn.hidden === away) this.homeBtn.hidden = !away;
+    const t = Date.now();
+    if (t > this.skyCheckAt) {
+      this.skyCheckAt = t + 1000;
+      this.newSights();
+    }
     this.swipes.update();
     this.hints.update();
     this.needs.update();
@@ -461,6 +476,69 @@ export class UI {
     el.style.setProperty('--tail', `${Math.max(14, Math.min(rw - 14, x - left))}px`);
     setTimeout(() => el.classList.add('out'), 2800);
     setTimeout(() => el.remove(), 3200);
+  }
+
+  /** New sky sights (looks only): note them once, with a toast. */
+  private newSights() {
+    const s = this.store.state;
+    if (!SKY_SIGHTS.some((x) => s.level >= x.level && !s.skySeen.includes(x.id))) return;
+    let fresh: string[] = [];
+    this.store.act((st) => {
+      fresh = takeNewSights(st);
+      return { ok: true };
+    });
+    for (const id of fresh) {
+      const sight = SKY_SIGHTS.find((x) => x.id === id);
+      if (sight) this.toast(`New in the sky: ${sight.name}. Look up!`, 'good', sight.icon as IconName);
+    }
+  }
+
+  /** A misty zone was tapped: what it needs, what it gives, and the button to open it. */
+  tapZone(id: string) {
+    if (this.placingKind) return;
+    const z = zoneDef(id);
+    if (!z) return;
+    sfx.open();
+    this.sheet.open('zone', z.name, () => {
+      const s = this.store.state;
+      const need = zoneNeeds(s, id);
+      const row = (ok: boolean, text: string) => h('li', { class: ok ? 'ok' : '' }, icon(ok ? 'check' : 'lock', 'ic sm'), h('span', {}, text));
+      const box = h('div', { class: 'panel zone-panel' },
+        h('p', {}, z.blurb),
+        h('div', { class: 'zone-gives' }, icon(z.icon as IconName, 'ic'), h('span', {}, h('b', {}, 'Gives: '), z.gives)),
+        h('ul', { class: 'zone-needs' },
+          row(s.level >= z.level, `Colony level ${z.level}`),
+          row(s.credits >= z.credits, `${formatNum(z.credits)} credits`),
+          row(s.parts >= z.parts, `${formatNum(z.parts)} parts`),
+        ),
+      );
+      box.append(
+        h('div', { class: 'actions' },
+          h('button', {
+            class: `btn ${need ? 'btn-dim' : 'btn-primary'}`,
+            onclick: () => {
+              if (need) {
+                this.toast(need);
+                sfx.soft();
+                return;
+              }
+              const r = this.store.act((st, tt) => R.unlockZone(st, id, tt));
+              if (!r.ok) {
+                this.toast(r.reason ?? 'Not yet.');
+                return;
+              }
+              this.sheet.close();
+              this.world.zoneFx(id);
+              sfx.chime();
+              buzz(20);
+              setTimeout(() => this.toast(`${z.name} is open! ${z.gives}`, 'good', z.icon as IconName), 600);
+              this.refresh();
+            },
+          }, need ? 'Not yet' : 'Cut the ribbon'),
+        ),
+      );
+      return box;
+    }, { icon: z.icon as IconName });
   }
 
   tapEarth() {
@@ -915,7 +993,7 @@ export class UI {
         const need = R.buildUnlockLevel(s, kind);
         const locked = !!cost && s.level < need;
         const afford = !!cost && s.credits >= cost.credits && s.parts >= cost.parts;
-        const free = BALANCE.grid.cols * BALANCE.grid.rows - 1 > s.modules.length;
+        const free = openTiles(s).length - 1 > s.modules.reduce((a, m) => a + m.width, 0);
         let action: Node;
         if (!cost) action = h('span', { class: 'pill-note' }, 'All built');
         else if (locked) action = h('span', { class: 'pill-note lock' }, icon('lock', 'ic sm'), `Level ${need}`);
@@ -940,7 +1018,7 @@ export class UI {
             { class: `card build${locked || !cost ? ' muted-card' : ''}` },
             h('img', { class: 'card-thumb', src: this.world.thumb(kind), alt: '' }),
             h('div', { class: 'grow' },
-              h('div', { class: 'card-title' }, h('b', {}, def.name), h('span', { class: 'count' }, `${n}/${def.maxCount}`)),
+              h('div', { class: 'card-title' }, h('b', {}, def.name), h('span', { class: 'count' }, `${n}/${maxCountOf(s, kind)}`)),
               h('div', { class: 'muted small' }, MODULE_BLURB[kind]),
               cost && !locked ? this.cost({ credits: cost.credits, parts: cost.parts }) : null,
             ),
@@ -967,7 +1045,7 @@ export class UI {
       const cargo = { credits: BALANCE.rocket.cargo.credits * mult, parts: BALANCE.rocket.cargo.parts * mult };
       if (r.status === 'home') {
         const first = s.stats.rocketsLaunched === 0;
-        const trip = first ? BALANCE.rocket.firstTravelSeconds * 1000 : BALANCE.rocket.travelSeconds * R.jobSpeed(s, 'pilot') * 1000;
+        const trip = first ? BALANCE.rocket.firstTravelSeconds * 1000 : R.tripSeconds(s) * 1000;
         box.append(
           this.hero(this.world.thumb('rocket'), 'Order from Earth', 'Free, and it always arrives.', this.rewardChips(cargo)),
           h('p', { class: 'muted small' }, `Trip: about ${formatTime(trip)}. Fly the Liftoff yourself to land sooner, or let Vera auto launch.`),

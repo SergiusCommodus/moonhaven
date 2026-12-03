@@ -11,8 +11,8 @@ import { maybeNeed } from './core/crew';
 import { maybeIncident } from './core/incidents';
 import { maybeMoonMan } from './core/daily';
 import { askName, bootToy, stepMs } from './ui/firststeps';
-import { getGfxChoice, supportsWebGL2 } from './render/quality';
-import type { WorldDriver, WorldHandlers } from './render/view';
+import { maxFps } from './render/quality';
+import { createStarWorld } from './render2d';
 import { feed } from './services/launches';
 import { UI } from './ui/App';
 import { openDevPanel } from './ui/dev';
@@ -49,23 +49,6 @@ function bootStep(text: string, pct: number) {
   document.getElementById('boot')?.style.setProperty('--boot-p', String(pct));
 }
 
-async function makeWorld(gameEl: HTMLElement, reduced: boolean, handlers: WorldHandlers): Promise<WorldDriver> {
-  const choice = getGfxChoice();
-  if (choice !== 'classic' && supportsWebGL2()) {
-    try {
-      bootStep('Building the Moon…', 0.4);
-      const { createWorld3D } = await import('./render3d');
-      bootStep('Lighting the base…', 0.75);
-      return createWorld3D(gameEl, reduced, handlers);
-    } catch (err) {
-      console.warn('3D could not start, using Classic 2D', err);
-      gameEl.replaceChildren();
-    }
-  }
-  bootStep('Drawing the base…', 0.6);
-  const { createClassic } = await import('./render/classic');
-  return createClassic(gameEl, reduced, handlers);
-}
 
 const bootAt = performance.now();
 
@@ -85,7 +68,8 @@ async function start() {
 
   // eslint-disable-next-line prefer-const
   let ui: UI;
-  const driver = await makeWorld(gameEl, motion.matches, {
+  bootStep('Drawing the colony…', 0.6);
+  const driver = createStarWorld(gameEl, motion.matches, {
     onModule: (id) => ui.tapModule(id),
     onEmptyTile: () => ui.tapEmptyTile(),
     onPad: () => ui.tapPad(),
@@ -93,17 +77,18 @@ async function start() {
     onCrew: (id) => ui.tapCrew(id),
     onEarth: () => ui.tapEarth(),
     onPlace: (c, r) => ui.place(c, r),
+    onZone: (id) => ui.tapZone(id),
   });
   const world = driver.world;
   document.documentElement.dataset.world = driver.kind;
   // A steady 60 at most (less work for phones), 30 when motion is reduced since little moves.
-  driver.setMaxFps(motion.matches ? 30 : 60);
+  driver.setMaxFps(maxFps(motion.matches));
   ui = new UI(uiEl, store, world, () => openDevPanel(ui));
 
   motion.addEventListener?.('change', () => {
     world.setReducedMotion(motion.matches);
     document.documentElement.classList.toggle('reduced', motion.matches);
-    driver.setMaxFps(motion.matches ? 30 : 60);
+    driver.setMaxFps(maxFps(motion.matches));
   });
 
   const resize = () => {
@@ -207,7 +192,7 @@ async function start() {
     'pointerdown',
     () => {
       startMusic();
-      if (driver.kind === '3d') wantAmbience();
+      wantAmbience();
     },
     { once: true },
   );
@@ -257,5 +242,5 @@ start().catch((err) => {
   console.error(err);
   analytics.track('error', { message: String(err?.message ?? err).slice(0, 200) });
   const boot = document.getElementById('boot');
-  if (boot) boot.append(h('p', { class: 'boot-error' }, 'Moonhaven could not start on this browser. Try reloading.'));
+  if (boot) boot.append(h('p', { class: 'boot-error' }, 'Astro Colony could not start on this browser. Try reloading.'));
 });

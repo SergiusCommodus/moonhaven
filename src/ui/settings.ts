@@ -25,27 +25,22 @@ function toggle(ic: IconName, label: string, sub: string, get: () => boolean, se
   return h('div', { class: 'set-row' }, h('span', { class: 'set-ic' }, icon(ic)), h('div', { class: 'grow' }, h('b', {}, label), h('div', { class: 'muted tiny' }, sub)), sw);
 }
 
-/** Graphics: Auto, High, Medium, Low or Classic 2D. Changing it saves and reloads. */
+/** Motion: Smooth or Battery saver. Changing it saves and reloads. */
 function graphicsRow(ui: UI): HTMLElement {
   const cur = getGfxChoice();
-  const choices: GfxChoice[] = ['auto', 'high', 'medium', 'low', 'classic'];
-  const sub = cur === 'classic' ? 'The flat 2D look, lightest on battery' : cur === 'auto' ? 'Picks the best look this device can run smoothly' : 'Lower looks simpler but runs cooler';
+  const choices: GfxChoice[] = ['smooth', 'saver'];
+  const sub = cur === 'saver' ? 'Fewer frames each second, easier on the battery' : 'The smoothest motion this device can show';
   return h('div', { class: 'gfx-set' },
-    h('div', { class: 'set-row' }, h('span', { class: 'set-ic' }, icon('star')), h('div', { class: 'grow' }, h('b', {}, 'Graphics'), h('div', { class: 'muted tiny' }, sub))),
-    h('div', { class: 'gfx-chips', role: 'radiogroup', 'aria-label': 'Graphics' },
+    h('div', { class: 'set-row' }, h('span', { class: 'set-ic' }, icon('star')), h('div', { class: 'grow' }, h('b', {}, 'Motion'), h('div', { class: 'muted tiny' }, sub))),
+    h('div', { class: 'gfx-chips', role: 'radiogroup', 'aria-label': 'Motion' },
       ...choices.map((c) =>
         h('button', {
-          class: `gfx-chip${c === cur ? ' sel' : ''}`,
+          class: c === cur ? 'gfx-chip sel' : 'gfx-chip',
           role: 'radio',
           'aria-checked': String(c === cur),
           onclick: () => {
             if (c === cur) return;
             setGfxChoice(c);
-            try {
-              localStorage.removeItem('moonhaven.gfxAuto');
-            } catch {
-              /* private mode */
-            }
             ui.store.save();
             window.location.reload();
           },
