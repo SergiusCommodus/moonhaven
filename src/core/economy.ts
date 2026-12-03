@@ -25,7 +25,8 @@ export function growthCost(base: number, rate: number, owned: number): number {
 export function buildPrice(kind: ModuleKind, unitsOwned: number, max: number = BALANCE.modules[kind].maxCount): Price | null {
   const def = BALANCE.modules[kind];
   if (unitsOwned >= max) return null;
-  const k = unitsOwned - def.free;
+  // Extra room from a zone costs the same as the last regular one, so it stays in reach.
+  const k = Math.min(unitsOwned, def.maxCount - 1) - def.free;
   if (k < 0) return { credits: 0, parts: 0 };
   const rate = def.build.rate ?? BALANCE.economy.rate;
   return { credits: nice(growthCost(def.build.credits, rate, k)), parts: Math.floor(growthCost(def.build.parts, rate, k)) };

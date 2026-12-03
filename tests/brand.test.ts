@@ -4,6 +4,8 @@ import { EVENTS } from '../src/config/events';
 import { INCIDENTS } from '../src/config/incidents';
 import { KEEPSAKES } from '../src/config/keepsakes';
 import { STAMPS } from '../src/config/stamps';
+import { ZONES } from '../src/config/zones';
+import { SKY_SIGHTS } from '../src/config/sky';
 import { createNewState, migrate } from '../src/core/state';
 import { hasIcon, iconSvg, PATHS } from '../src/ui/icons';
 import { THEME_ORDER, THEMES, themeOf, themeUnlocked, themeVars } from '../src/ui/theme';
@@ -25,6 +27,8 @@ describe('Astro icons', () => {
       ...INCIDENTS.map((i) => i.icon),
       ...Object.values(SKILL_ICON),
       ...EVENTS.map((e) => e.theme.icon),
+      ...ZONES.map((z) => z.icon),
+      ...SKY_SIGHTS.map((x) => x.icon),
     ];
     const missing = names.filter((n) => !hasIcon(n));
     expect(missing).toEqual([]);

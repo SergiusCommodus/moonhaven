@@ -1,5 +1,5 @@
 /**
- * Plays 7 days of Moonhaven with a simple player and prints how the economy feels.
+ * Plays 7 days of Astro Colony with a simple player and prints how the economy feels.
  * Run with: npm run simulate
  *
  * The player checks in 4 times a day, does every sensible chore, and buys the
@@ -12,6 +12,8 @@ import * as R from '../src/core/rules';
 import { byLevel, upgradePrice } from '../src/core/economy';
 import * as B from '../src/core/boards';
 import { openCarePackage } from '../src/core/extras';
+import { ZONES } from '../src/config/zones';
+import { openTiles, zoneNeeds, zoneOpen } from '../src/core/zones';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -58,7 +60,7 @@ function cropValuePerHour(t: number): number {
 }
 
 function firstFreeTile(): [number, number] | null {
-  for (let r = 0; r < BALANCE.grid.rows; r++) for (let c = 0; c < BALANCE.grid.cols; c++) if (R.isTileFree(s, c, r)) return [c, r];
+  for (const t of openTiles(s)) if (R.isTileFree(s, t.col, t.row)) return [t.col, t.row];
   return null;
 }
 
@@ -94,6 +96,17 @@ function options(t: number): Option[] {
     if (m.kind === 'habitat') gain = 6;
     if (m.kind === 'galley') gain = 10;
     out.push({ what: `upgrade ${m.kind} to ${m.level + 1}`, credits: cost.credits, parts: cost.parts, value: gain / Math.max(1, cost.credits), run: (tt) => R.upgrade(s, m.id, tt) });
+  }
+  // Zones: new ground with a small perk each.
+  const greens = s.modules.filter((m) => m.kind === 'greenhouse').reduce((a, m) => a + R.plotsFor(m.level, m.width), 0);
+  for (const z of ZONES) {
+    if (zoneOpen(s, z.id) || s.level < z.level) continue;
+    let gain = 8;
+    if (z.adds?.solar) gain = BALANCE.modules.solar.creditsPerHour[0] * R.kindMult(s, 'solar');
+    if (z.adds?.greenhouse) gain = R.plotsFor(1) * cvh;
+    if (z.growFaster) gain = greens * cvh * z.growFaster;
+    if (z.tripShorter) gain = 30;
+    out.push({ what: `open zone ${z.name}`, credits: z.credits, parts: z.parts, value: gain / Math.max(1, z.credits), run: (tt) => (zoneNeeds(s, z.id) ? { ok: false } : R.unlockZone(s, z.id, tt)) });
   }
   return out.sort((a, b) => b.value - a.value);
 }
@@ -212,7 +225,7 @@ function summary(ms: ModuleState[]) {
 }
 
 const pad = (v: unknown, n: number) => String(v).padStart(n);
-console.log(`\nMoonhaven 7 day simulation · ${SESSIONS.length} visits a day, ${SESSIONS.reduce((a, x) => a + x[1], 0)} min of play a day\n`);
+console.log(`\nAstro Colony 7 day simulation · ${SESSIONS.length} visits a day, ${SESSIONS.reduce((a, x) => a + x[1], 0)} min of play a day\n`);
 console.log('Day  Level  Coins/h  Coins/play-h  Buys  Longest wait  Waits > ' + TYPICAL_SESSION.toFixed(0) + ' min  Buildings (levels)');
 for (const r of rows) {
   console.log(`${pad(r.day, 3)}  ${pad(r.level, 5)}  ${pad(r.coinsPerHour, 7)}  ${pad(r.coinsPerPlayHour, 12)}  ${pad(r.buys, 4)}  ${pad(r.longestWait + ' min', 12)}  ${pad(r.longWaits, 14)}  ${r.modules}`);
@@ -222,6 +235,15 @@ const long = buys.filter((b) => b.wait > TYPICAL_SESSION);
 console.log(`\nWaits longer than a typical session (${TYPICAL_SESSION.toFixed(0)} min of play):`);
 if (!long.length) console.log('  none');
 for (const b of long) console.log(`  day ${b.day}: ${b.wait.toFixed(0)} min before "${b.what}"`);
+const when = (b: Buy | undefined) => (b ? `day ${b.day}, after ${Math.round(b.at)} min of play` : 'not in 7 days');
+const greenBuys = buys.filter((b) => b.what === 'build greenhouse');
+console.log('');
+console.log('Greenhouses (one comes free at the start):');
+console.log(`  2nd: ${when(greenBuys[0])}`);
+console.log(`  3rd: ${when(greenBuys[1])}`);
+console.log(`  4th: ${when(greenBuys[2])} (needs Farm Terraces)`);
+console.log('Zones:');
+for (const z of ZONES) console.log(`  ${z.name} (level ${z.level}, ${z.credits} credits): ${when(buys.find((b) => b.what === `open zone ${z.name}`))}`);
 const left = options(T0 + 7 * DAY).length;
 console.log(`\nDay 7 still has goals: ${left} things to buy, colony level ${s.level} of ${BALANCE.prestige.unlockLevel} for New Crater, ${s.stamps.length} stamps.`);
 console.log(early.length ? `\nFAIL: ${early.length} waits over ${EARLY_LIMIT} min of play in days 1 to 3.` : `\nOK: no wait over ${EARLY_LIMIT} min of play in days 1 to 3.`);
