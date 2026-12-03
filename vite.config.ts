@@ -9,6 +9,10 @@ export default defineConfig({
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1200,
+    rollupOptions: {
+      // The game, plus the Astro Colony look test at /moonhaven/preview.html
+      input: { main: 'index.html', preview: 'preview.html' },
+    },
   },
   test: {
     environment: 'node',

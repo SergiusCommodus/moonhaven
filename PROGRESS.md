@@ -1,5 +1,16 @@
 # Progress
 
+## ASTRO COLONY RUN (December 3, 2026)
+Goal: the game becomes **Astro Colony** (name in the game only; repo and link stay moonhaven), 2D only, and looks like the Astro app. Two stages; Stage 2 waits for a pick.
+
+### Stage 1: look test (done, waiting for a pick)
+- **Research.** Read the brand kit and, read only, astro-app's Star System (`OrbitView.tsx`), planets (`ui.tsx`, `PlanetStyle.tsx`), stars (`Starfield.tsx`), `BrandTile.tsx`, `Logo.tsx` and `theme.ts`. Screenshots of astrosocial.io and the live game at phone size. 5 reasons the game does not look like Astro yet: DECISIONS.md, "ASTRO COLONY" section.
+- **archive/3d.** Branch made from main (d255a5d) and pushed. Never delete it.
+- **Look test.** `/moonhaven/preview.html`: the same small base in A Star System, B Lit Tiles, C Retro Astro, side by side on a laptop and stacked on a phone. Each has crew walking a loop, a rocket that lifts off and lands with dust every 26 seconds, twinkling stars and one planet turning. Drawn in plain 2D canvas from kit colors and the Astro icon set (`src/preview/`). The game itself is unchanged.
+- Tests 88, all passing. Build passes.
+
+### Stage 2 (not started): after the pick, 2D only in that look, Three.js removed from main, 3D saves still load, Astro Colony name, zones, sky unlocks and an alive base.
+
 ## FINISH REPORT: LONG-PLAY RUN (December 2, 2026)
 
 **1. Live demo:** https://sergiuscommodus.github.io/moonhaven/
