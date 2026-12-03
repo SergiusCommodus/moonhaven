@@ -1,5 +1,39 @@
 # Progress
 
+## FINISH REPORT: ASTRO COLONY (December 3, 2026)
+
+**1. Live demo:** https://sergiuscommodus.github.io/moonhaven/ (look test still at /moonhaven/preview.html)
+
+**2. Done**
+- Research and the 5 reasons: [b1f4ac6](https://github.com/SergiusCommodus/moonhaven/commit/b1f4ac6). Look test A, B, C: [6bc9d88](https://github.com/SergiusCommodus/moonhaven/commit/6bc9d88). `archive/3d` branch pushed.
+- Zones and sky sights in the game rules, schema 5: [42a4376](https://github.com/SergiusCommodus/moonhaven/commit/42a4376)
+- 2D Star System world, pan and zoom, home button, misty zones with the ribbon moment, alive base; 3D, Pixi and Three.js removed: [8674ce8](https://github.com/SergiusCommodus/moonhaven/commit/8674ce8)
+- Astro Colony name everywhere the player sees it: [c07f655](https://github.com/SergiusCommodus/moonhaven/commit/c07f655)
+- Sky page in the Collection Book, sky toasts, level rewards name zones and sights: [456c376](https://github.com/SergiusCommodus/moonhaven/commit/456c376)
+- 7 day simulation with zones, zone-added buildings priced to stay in reach, 17 new tests: [e053d33](https://github.com/SergiusCommodus/moonhaven/commit/e053d33)
+- Focus glide fix, fresh offline cache, notes: [d2bd683](https://github.com/SergiusCommodus/moonhaven/commit/d2bd683)
+
+**Not done or worth knowing**
+- Checked at phone and laptop size in headless Edge and live, not on a real phone.
+- Crew walk straight L-shaped lines, so they can cross in front of a building instead of around it.
+- Ice Fields, Landing Field and Lava Tube are not opened in the 7 day simulation: they are week 2 goals.
+- Dusk lights follow the device's local clock.
+- The brief was cut off at FINISH REPORT item 5, so there is no item 5.
+
+**3. Tests:** 88 before, 105 after, all passing. Build passes.
+
+**4. 3-minute phone test**
+1. Open the live link on your phone. The title says Astro Colony; the boot screen says Astro Colony.
+2. Look up: a violet sky, Earth in the middle of tilted orbit rings, planets riding them, a shooting star now and then.
+3. Drag the ground left, right, up and down: the camera pans. Pinch to zoom in and out.
+4. A purple house button shows at the bottom right. Tap it: the camera glides back to the whole base.
+5. Tap a misty zone (Crater Rim, above the base). A sheet shows what it gives and what it needs, with ticks and locks. Close it.
+6. Tap the greenhouse: the camera glides it to the top and the panel opens. Plant potatoes, close, and watch them grow.
+7. Tap the Rocket button and Auto Launch. Watch the rocket leave Earth in a wide arc and land on the pad with dust and a glow; tap the pad to unload and watch it lift off.
+8. Tap a crew member: they hop and wave with a heart.
+9. Open the level badge, then Collection Book, then Sky: the sky sights list, then the four looks.
+10. If you have an old save from the 3D game, everything is still there: buildings, crew, credits, stamps.
+
 ## ASTRO COLONY RUN (December 3, 2026)
 Goal: the game becomes **Astro Colony** (name in the game only; repo and link stay moonhaven), 2D only, and looks like the Astro app. Two stages. The pick was **A: Star System**.
 
