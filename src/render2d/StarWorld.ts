@@ -216,7 +216,7 @@ export class StarWorld implements WorldView {
     if (!this.beforeFocus) this.beforeFocus = { ...this.goal };
     const z = Math.max(this.goal.z, this.homeCam.z * 1.25);
     // Put the building in the upper third, above the open panel.
-    const want = this.topUI + (this.h - this.topUI) * 0.3;
+    const want = this.topUI + (this.h - this.topUI) * 0.16;
     const x = m.col + m.width / 2;
     const y = m.row + 0.5 - (want - this.cy) / (z * TILT);
     this.goal = this.clamp({ x, y, z });

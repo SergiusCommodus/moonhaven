@@ -131,6 +131,14 @@ Source: `brand/Astro_Brand_Kit.pdf` (copy of the kit, astro-app commit f5bf3ba).
 - Earth people's avatar colors use five of the kit's group colors.
 - Action tile colors are the same in every look (like the kit's tiles).
 
+## ASTRO COLONY: Stage 2 choices (December 3, 2026)
+- **Plain Canvas 2D, no library.** Every frame is redrawn from the game state. It is small (the main bundle went from Three.js size to about 80 kB gzipped), works on every browser, and draws the exact shapes from the look test.
+- **Tilted grid, not isometric.** Rows are 0.62 as tall as columns, like the look test. Taps map straight back to tiles, and zones sit around the 5 x 5 as plain rectangles.
+- **Zone extras cost like the last regular one.** The 4th greenhouse would have cost about 1,270 credits and 23 parts at the normal growth rate; the simple player in the simulation never bought it. Pricing it like the 3rd puts it on day 3.
+- **Old colony names stay.** A save without a name still becomes "Moonhaven" (that is what those players saw); new unnamed colonies are called "Astro Colony".
+- **Holiday snow stays.** The December event's falling snow (from M8) drifts over the 2D world too.
+- **Motion setting.** With one renderer, quality levels made no sense. Smooth (60 fps) or Battery saver (30 fps); old Low or Classic picks become Battery saver.
+
 ## ASTRO COLONY: why the game does not look like Astro yet (December 3, 2026)
 I put the live game next to astrosocial.io and the real app screens in the kit (section 8), both at phone size, and read how astro-app draws its Star System (`OrbitView.tsx`), planets (`ui.tsx`, `PlanetStyle.tsx`), stars (`Starfield.tsx`) and tiles (`BrandTile.tsx`). Read only; nothing there was changed. The brand pass last time changed the buttons and panels, but the picture in the middle is still a different game:
 

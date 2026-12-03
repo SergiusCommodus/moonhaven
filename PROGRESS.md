@@ -1,15 +1,24 @@
 # Progress
 
 ## ASTRO COLONY RUN (December 3, 2026)
-Goal: the game becomes **Astro Colony** (name in the game only; repo and link stay moonhaven), 2D only, and looks like the Astro app. Two stages; Stage 2 waits for a pick.
+Goal: the game becomes **Astro Colony** (name in the game only; repo and link stay moonhaven), 2D only, and looks like the Astro app. Two stages. The pick was **A: Star System**.
 
-### Stage 1: look test (done, waiting for a pick)
+### Stage 1: look test (done)
 - **Research.** Read the brand kit and, read only, astro-app's Star System (`OrbitView.tsx`), planets (`ui.tsx`, `PlanetStyle.tsx`), stars (`Starfield.tsx`), `BrandTile.tsx`, `Logo.tsx` and `theme.ts`. Screenshots of astrosocial.io and the live game at phone size. 5 reasons the game does not look like Astro yet: DECISIONS.md, "ASTRO COLONY" section.
 - **archive/3d.** Branch made from main (d255a5d) and pushed. Never delete it.
 - **Look test.** `/moonhaven/preview.html`: the same small base in A Star System, B Lit Tiles, C Retro Astro, side by side on a laptop and stacked on a phone. Each has crew walking a loop, a rocket that lifts off and lands with dust every 26 seconds, twinkling stars and one planet turning. Drawn in plain 2D canvas from kit colors and the Astro icon set (`src/preview/`). The game itself is unchanged.
 - Tests 88, all passing. Build passes.
 
-### Stage 2 (not started): after the pick, 2D only in that look, Three.js removed from main, 3D saves still load, Astro Colony name, zones, sky unlocks and an alive base.
+### Stage 2: 2D only in look A (done)
+- **2D world.** One Canvas 2D renderer (`src/render2d/`): violet sky, Earth in the middle of Astro orbit rings with planets riding them, the Moon's curved lit horizon, buildings lit like Astro tiles (tiers add an antenna, then an orbit ring), crew with planet heads, rovers, pads, pods and the rocket. The 3D world, Classic Pixi view, Earth photos and the `three`, `@types/three` and `pixi.js` packages are gone from main (kept on `archive/3d`). Settings "Graphics" is now "Motion": Smooth or Battery saver.
+- **Saves.** Schema 5 adds `zones` and `skySeen`. Version 4 saves from the 3D game load with nothing lost (tested).
+- **Name.** Astro Colony on the title, boot screen, home screen, privacy page, About, music station, postcard and keepsake. Repo and link stay moonhaven.
+- **Zones.** Crater Rim (level 4, 400 credits, room for 2 more Solar Farms), Farm Terraces (5, 700, 1 more Greenhouse), Ice Fields (7, 1,500, crops grow 10% faster), Landing Field (9, 2,500, rocket trips 15% shorter), Lava Tube Entrance (12, 4,000, crew rest 20% faster). Misty until opened, with a chip showing what they need; tap for a sheet with needs and gives; "Cut the ribbon" lifts the mist with ribbon, dust and confetti and glides the camera there. Buildings a zone adds cost the same as the last regular one.
+- **Camera.** Drag to pan, pinch or mouse wheel to zoom (0.55x to 2.2x), a home button when you are away from the base, and a glide to a building when its panel opens.
+- **Sky sights (looks only).** Shooting stars from the start, satellite train at 3, a space station at 6 that gains a piece every level to 11, comet at 8, Earth phases at 10 (real Moon calendar), distant Mars at 12, observatory and nebula at 15. A toast the first time each shows up; the Collection Book's Sky page lists them above the four looks; "Level N brings" names them.
+- **Alive base.** Crew walk L-shaped paths between the habitat, their workplace and free spots, with dashed paths drawn; one rover per open zone drives out and back; an expedition rover crosses near the horizon; rockets fly from Earth in a wide arc and land with dust and a cyan glow, and lift off after unloading; path lamps glow amber from 5 pm and fully at night (local time).
+- **7 day simulation.** 3rd and 4th greenhouse both on day 3; Crater Rim day 2, Farm Terraces day 3; the bigger zones stay goals for week 2. No wait over 20 minutes of play in days 1 to 3.
+- **Tests.** 88 before, 105 after, all passing. Build passes.
 
 ## FINISH REPORT: LONG-PLAY RUN (December 2, 2026)
 
