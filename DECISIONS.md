@@ -130,3 +130,14 @@ Source: `brand/Astro_Brand_Kit.pdf` (copy of the kit, astro-app commit f5bf3ba).
 - The warm sunrise, lamp light and planet colors inside the 3D world are untouched; only a soft tint over the sky follows the look.
 - Earth people's avatar colors use five of the kit's group colors.
 - Action tile colors are the same in every look (like the kit's tiles).
+
+## ASTRO COLONY: why the game does not look like Astro yet (December 3, 2026)
+I put the live game next to astrosocial.io and the real app screens in the kit (section 8), both at phone size, and read how astro-app draws its Star System (`OrbitView.tsx`), planets (`ui.tsx`, `PlanetStyle.tsx`), stars (`Starfield.tsx`) and tiles (`BrandTile.tsx`). Read only; nothing there was changed. The brand pass last time changed the buttons and panels, but the picture in the middle is still a different game:
+
+1. **The sky is the wrong color.** The game has a warm pink and lavender sunrise. Astro is almost black (04050C) with soft violet glows behind things and tiny white, violet and cyan stars that twinkle and drift.
+2. **The planets are drawn the wrong way.** The game has a photo style 3D Earth with clouds and bumpy 3D spheres. An Astro planet is a flat circle in one color, lit from the top left (a white shine fading into the color, a dark edge), with one simple mark (bands, craters or a swirl) that slides across as it turns, and maybe a tilted ring, small moons and a glow.
+3. **Everything is 3D and shaded.** Glassy domes, lattice towers, rocks and long shadows on a lumpy purple ground. Astro is flat and clean: rounded shapes, gradients, thin light rims and glow, never real lighting or perspective.
+4. **There is no orbit.** Astro's home screen is a Star System: things circle a glowing center on tilted, dashed rings, bigger at the front and smaller at the back. The game is a square grid on the ground, which no Astro screen has.
+5. **The middle of the screen uses non-Astro colors and shapes.** The grid is drawn in gold, the tip bubble is a yellow pill, the coin badges have gold rims, and the ground is a pale purple. Astro is dark navy cards (121633) with thin line borders (262D5E), violet buttons, cyan for moons and links, and green only for "free".
+
+The look test at `/preview.html` tries three ways to fix all five in 2D.
