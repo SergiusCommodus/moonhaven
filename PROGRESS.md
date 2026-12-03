@@ -14,9 +14,10 @@
 - M8 Holiday events and New Crater: [f685c21](https://github.com/SergiusCommodus/moonhaven/commit/f685c21)
 - M9 Photo mode, friends layer, Supabase SQL (not applied): [66855d3](https://github.com/SergiusCommodus/moonhaven/commit/66855d3)
 - M10 First 60 seconds: [d04fe14](https://github.com/SergiusCommodus/moonhaven/commit/d04fe14)
+- M10 brand add-on (Astro family look, icons, tiles, sounds, app icon): BRAND_COMMIT
 - Stretch (Colony cross-section camera): not built, plan written in DECISIONS.md. Time went to the 10 milestones.
 
-**3. Tests:** 18 before, 80 after, all passing: yes. They cover economy math, offline earnings, save migration (to schema 4), merging, all three boards, mishaps never in the first session and never while closed, Care Package contents always shown and given exactly, prestige carry-over, rovers, daily goals, the Moon Man, events, the friends layer and the first minute. Production build passes.
+**3. Tests:** 18 before, 88 after (80 at M10, 8 more with the brand add-on), all passing: yes. They cover economy math, offline earnings, save migration (to schema 4), merging, all three boards, mishaps never in the first session and never while closed, Care Package contents always shown and given exactly, prestige carry-over, rovers, daily goals, the Moon Man, events, the friends layer and the first minute. The brand tests check every icon name exists, there is no emoji anywhere in the source, the four looks match the kit, looks unlock and fall back safely, and the music station hook. Production build passes.
 
 **4. 7 day simulation (`npm run simulate`, 4 visits and 39 minutes of play a day)**
 
@@ -46,18 +47,19 @@ No wait over 20 minutes in days 1 to 3. Day 7 still has 11 things to buy, New Cr
 - Events are data rows in local dates; New Crater keeps the whole crew.
 - No free text between players; points are set on the server and capped at 600 an hour.
 - The colony is named on the loading screen; swipe to harvest is a strip, not a 3D swipe; first order before first build.
+- Brand: Moonhaven now looks and sounds like an Astro game. One theme file with the kit's Nebula tokens; Aurora, Solar and Deep Space unlock on the Sky page of the Collection Book; the Astro mark with "An Astro game" on the loading screen and in Settings; no emoji (Astro two-tone icons); main buttons are Astro action tiles; chimes and pulses in the Nebula style; a hook for Astro FM; a new Astro-style app icon. Full list in the BRAND section of DECISIONS.md.
 
 **6. 3D run coordination:** the 3D visual run was already merged and finished, so nothing was waiting on it. This run touched `src/render3d/World3D.ts` only in M1 to M4 (upgrade timer formula, loading rocket on the pad, wide modules, tier trim, hiding crew who are away). M5 to M10 add DOM layers on top and do not change the 3D files.
 
 **7. 3-minute phone test**
-1. Open the live link in a private tab (a new player). Tap the rocket on the loading screen: it hops.
+1. Open the live link in a private tab (a new player). Check the Astro mark and "An Astro game" at the bottom of the loading screen. Tap the rocket: it hops.
 2. Keep or change the colony name (try the dice), tap Start.
 3. Follow "First steps": tap the greenhouse, Plant. Wait 20 seconds.
 4. Swipe the green "Swipe to harvest" strip under the greenhouse.
 5. Tap Orders, fill the first order. Tap Build, pick Solar Farm, tap a glowing spot. Watch "First unlock: Solar power!".
 6. Tap the target button (top right): check Goals (3 goals, one free swap), Rover (send someone on the 24 minute trip and read the log), Gifts, Event (Starlight Holiday, with snow on screen) and Friends (crew board, visit June).
 7. Tap the camera button: pick Night Drive, Snap, save the postcard.
-8. Tap the level badge: see New Crater (locked until level 15) and the Collection Book.
+8. Tap the level badge: see New Crater (locked until level 15) and the Collection Book. Open its Sky page: Nebula is in use, the other three looks show how they unlock.
 9. Close the tab, reopen after 30+ minutes: you may see a mishap card or the Moon Man; tap them.
 
 **8. Risks and bugs found**
@@ -68,6 +70,7 @@ No wait over 20 minutes in days 1 to 3. Day 7 still has 11 things to buy, New Cr
 - Classic 2D draws a wide module on its left tile only.
 - The 3D bundle is 730 kB (192 kB zipped); the first load on slow phones still takes a few seconds (the name box covers that wait for new players).
 - Day 7 waits reach 18 minutes of play; fine for an idle game, but worth watching in real data.
+- Brand: the old home screen icon may stay on a phone until the app is removed and added again (the service worker cache is bumped to v4). Sounds were remade but not yet listened to on a real phone.
 - Fixed this run: wrong colony name on the level-up card; mishap card not catching taps; typewriter lines being cut off.
 
 **What to do next:** play the 3-minute phone test today, and review the Supabase SQL (supabase/README.md checklist) before you create any Supabase project.
@@ -106,6 +109,7 @@ No wait over 20 minutes in days 1 to 3. Day 7 still has 11 things to buy, New Cr
 - **M7 done.** Daily goals: 3 a day (new at local midnight), from a pool of 11 that grows with the colony, one free swap a day. Rewards are fixed and shown on each goal (credits, parts or a keepsake). All three done gives a Care Package. New Gifts tab: every Care Package lists exactly what is inside before you open it, and the keepsake shelf shows all 24. The Moon Man (moon face, top hat) peeks in from the left edge now and then while you play, shows his gift, gives it on a tap and leaves after 90 seconds if you are busy. Tests 67.
 - **M8 done.** Holiday events are data rows in `src/config/events.ts` (dates, theme, decor, goal track). Sample: Starlight Holiday, December 1 2026 to January 4 2027, with falling moondust snow, 4 goals that each hang new decor, and a festival Care Package with a rare stamp at the end. New Crater opens at colony level 15 in the Colony sheet: the confirm screen lists exactly what comes with you (crew, stamps, keepsakes, packages, Pioneer Bonus +10% per crater, a snapshot of the old colony) and what starts fresh. Old colonies show as little maps. Tests 73.
 - **M9 done.** Photo mode (camera button): hides the whole interface, four retro postcard frames (Greetings, Atomic Age, Night Drive, Holiday), Snap makes a postcard with your colony name to save or share. FriendService and LeaderboardService interfaces in `src/services/social.ts` with local sample data (4 friends, a crew of 5). Friends tab: weekly crew board with a crew contract bar, read-only visits (little map, shelf, a once-a-day wave, preset postcards only). Supabase SQL in `supabase/migrations/` (2 files) plus `supabase/README.md`: written only, never applied, no keys. Tests 77.
+- **M10 brand add-on done.** Read `brand/Astro_Brand_Kit.pdf` and, read only, astro-app's mark, theme and icons. All UI colors are Astro tokens in `src/ui/theme.ts` (Nebula default); Aurora, Solar and Deep Space are unlockable looks on the new Sky page of the Collection Book (panels plus a soft sky tint; the warm light in the world is unchanged). The Astro mark with "An Astro game" sits on the loading screen and in Settings and About. Every emoji is gone: `src/ui/icons.ts` is one Astro two-tone icon set (kit shapes plus new Moon ones). The bottom bar and top buttons are Astro action tiles in the kit's tone pairs. Sounds are code-made chimes and pulses in the Nebula style; the code-made music is now a station, with `registerStation()` ready for Astro FM (no Suno tracks, no Hail Mary clip). New app icon in the Astro family (`brand/moonhaven-icon.svg`, PNGs rendered with headless Edge). Checked on a phone-size screen in all four looks. Tests 88.
 - **M10 done.** The loading screen has something to tap at once (the rocket hops) and, for a new player, a "Name your colony" box with a dice for ideas; the world keeps loading behind it. No login. Ripe greenhouses show a "Swipe to harvest" strip (a tap works too). A "First steps" card walks 5 goals (name, plant, swipe to harvest, fill the first order, build a Solar Farm) and ends with "First unlock: Solar power!". Hints follow the same order. Every step is logged as tutorial_step, including loading, then tutorial_complete and first_unlock. Browser run-through: 68 seconds, 20 of them waiting for potatoes. Service worker cache bumped to v3. Tests 80.
 
 ## FINISH REPORT: VISUAL UPGRADE RUN (December 2, 2026)

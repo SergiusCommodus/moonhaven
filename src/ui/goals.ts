@@ -20,9 +20,9 @@ export function rewardLine(rw: Partial<Reward>): Node {
   if (rw.credits) box.append(h('span', { class: 'chip' }, icon('credits', 'ic sm'), String(rw.credits)));
   if (rw.parts) box.append(h('span', { class: 'chip' }, icon('parts', 'ic sm'), String(rw.parts)));
   const k = rw.keepsake ? keepsake(rw.keepsake) : undefined;
-  if (k) box.append(h('span', { class: 'chip' }, `${k.icon} ${k.name}`));
+  if (k) box.append(h('span', { class: 'chip' }, icon(k.icon, 'ic xs'), k.name));
   const st = rw.stamp ? STAMPS.find((s) => s.id === rw.stamp) : undefined;
-  if (st) box.append(h('span', { class: 'chip' }, `${st.icon} ${st.title} stamp`));
+  if (st) box.append(h('span', { class: 'chip' }, icon(st.icon, 'ic xs'), `${st.title} stamp`));
   return box;
 }
 
@@ -33,7 +33,7 @@ function goalCard(ui: UI, g: DailyGoal): Node {
   const canSwap = !s.daily!.swapUsed && !g.claimed;
   return h('div', { class: `card goal${g.claimed ? ' claimed' : done ? ' done' : ''}` },
     h('div', { class: 'row' },
-      h('span', { class: 'goal-check' }, g.claimed ? '✓' : done ? '★' : ''),
+      h('span', { class: 'goal-check' }, g.claimed ? icon('check', 'ic xs') : done ? icon('star', 'ic xs') : ''),
       h('div', { class: 'grow' },
         h('b', {}, g.text),
         h('div', { class: 'meter' }, h('i', { style: `transform:scaleX(${(p / g.target).toFixed(3)})` })),
@@ -71,7 +71,7 @@ function claim(ui: UI, id: string) {
   analytics.track('objective_complete', { id: g.id });
   ui.reward({ x: window.innerWidth / 2, y: window.innerHeight * 0.55 }, g.reward.credits ?? 0, g.reward.parts ?? 0);
   const k = g.reward.keepsake ? keepsake(g.reward.keepsake) : undefined;
-  if (k) ui.toast(`${k.icon} ${k.name} is on your shelf.`, 'good', 'gift');
+  if (k) ui.toast(`${k.name} is on your shelf.`, 'good', k.icon);
   if (ui.store.state.daily?.bonusGiven && ui.store.state.daily.goals.every((x) => x.claimed)) {
     ui.toast('All three done! A Care Package is waiting in Gifts.', 'good', 'gift');
   }
@@ -97,7 +97,7 @@ function goalsTab(ui: UI): Node {
 function packageCard(ui: UI, p: CarePackage): Node {
   return h('div', { class: 'card package' },
     h('div', { class: 'row' },
-      h('span', { class: 'package-ic' }, '🎁'),
+      h('span', { class: 'package-ic' }, icon('gift')),
       h('div', { class: 'grow' }, h('b', {}, p.title), h('div', { class: 'small muted' }, 'Inside:'), rewardLine(p.contents)),
       h('button', { class: 'btn btn-small btn-go', 'data-hint': 'package-open', onclick: () => openPackage(ui, p.id) }, 'Open'),
     ),
@@ -113,7 +113,7 @@ function openPackage(ui: UI, id: string) {
   analytics.track('care_package_opened', { source: p.source });
   ui.reward({ x: window.innerWidth / 2, y: window.innerHeight * 0.5 }, r.value!.credits, r.value!.parts);
   const k = r.value!.keepsake ? keepsake(r.value!.keepsake) : undefined;
-  ui.toast(k ? `Just as promised: ${k.icon} ${k.name} and more.` : 'Just as promised. Enjoy!', 'good', 'gift');
+  ui.toast(k ? `Just as promised: ${k.name} and more.` : 'Just as promised. Enjoy!', 'good', k ? k.icon : 'gift');
 }
 
 function giftsTab(ui: UI): Node {
@@ -129,7 +129,7 @@ function giftsTab(ui: UI): Node {
   const shelf = h('div', { class: 'shelf' });
   for (const k of KEEPSAKES) {
     const got = s.keepsakes.includes(k.id);
-    shelf.append(h('div', { class: `keep${got ? '' : ' missing'}`, title: got ? k.blurb : 'Not found yet' }, h('span', { class: 'keep-ic' }, got ? k.icon : '?'), h('span', {}, got ? k.name : '???')));
+    shelf.append(h('div', { class: `keep${got ? '' : ' missing'}`, title: got ? k.blurb : 'Not found yet' }, h('span', { class: 'keep-ic' }, got ? icon(k.icon) : '?'), h('span', {}, got ? k.name : '???')));
   }
   box.append(shelf, h('p', { class: 'muted tiny center' }, 'Keepsakes are just for fun. They come from goals, the rover, the Moon Man, events and packages. None are for sale.'));
   return box;
@@ -168,8 +168,8 @@ export class MoonManPeek {
     this.el.hidden = false;
     const k = g.keepsake ? keepsake(g.keepsake) : undefined;
     this.el.replaceChildren(
-      h('span', { class: 'moonman-face' }, h('span', { class: 'moonman-hat' }, '🎩'), '🌝'),
-      h('span', { class: 'moonman-say' }, h('b', {}, 'Psst! A gift for you'), h('span', { class: 'small' }, k ? `${k.icon} ${k.name}` : g.parts ? `${g.parts} spare parts` : `${g.credits} credits`)),
+      h('span', { class: 'moonman-face' }, icon('moonface')),
+      h('span', { class: 'moonman-say' }, h('b', {}, 'Psst! A gift for you'), h('span', { class: 'small' }, k ? k.name : g.parts ? `${g.parts} spare parts` : `${g.credits} credits`)),
     );
     sfx.pop();
   }
@@ -183,7 +183,7 @@ export class MoonManPeek {
     const rect = this.el.getBoundingClientRect();
     this.ui.reward({ x: rect.left + rect.width / 2, y: rect.top }, g.credits, g.parts);
     const k = g.keepsake ? keepsake(g.keepsake) : undefined;
-    this.ui.toast(k ? `The Moon Man tips his hat: ${k.icon} ${k.name}!` : 'The Moon Man tips his hat and rolls away.', 'good', 'gift');
+    this.ui.toast(k ? `The Moon Man tips his hat: ${k.name}!` : 'The Moon Man tips his hat and rolls away.', 'good', k ? k.icon : 'moonface');
     this.ui.refresh();
   }
 }

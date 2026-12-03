@@ -92,7 +92,7 @@ function visit(ui: UI, f: Friend) {
           (e.currentTarget as HTMLButtonElement).disabled = true;
           ui.toast(ok ? `You waved at ${f.name}. They will see it next time they play.` : `You already waved at ${f.name} today.`, 'good', 'heart');
         },
-      }, '👋 Wave'),
+      }, icon('hand', 'ic sm'), 'Wave'),
       ...Object.entries(POSTCARDS).slice(0, 3).map(([id, text]) =>
         h('button', {
           class: 'btn btn-small',
@@ -101,7 +101,7 @@ function visit(ui: UI, f: Friend) {
             sfx.mail();
             ui.toast(`Postcard sent: “${text}”`, 'good', 'mail');
           },
-        }, `✉ ${text}`),
+        }, icon('mail', 'ic sm'), text),
       ),
     ),
     h('div', { class: 'btn-row center' }, h('button', { class: 'btn btn-primary btn-wide', onclick: () => close() }, 'Head home')),

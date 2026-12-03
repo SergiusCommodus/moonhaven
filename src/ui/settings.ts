@@ -6,6 +6,7 @@ import { getGfxChoice, LEVEL_LABEL, setGfxChoice, type GfxChoice } from '../rend
 import { h, icon, type IconName } from './dom';
 import type { UI } from './App';
 import { openModal } from './modal';
+import { astroBadge } from './brand';
 
 const HAPTICS_KEY = 'moonhaven.haptics';
 
@@ -60,7 +61,7 @@ export function openSettings(ui: UI) {
   const m = openModal(ui, 'settings', 'Settings', (close) => [
     h('h2', { class: 'modal-title' }, 'Settings'),
     h('div', { class: 'set-list' },
-      toggle('soundOn', 'Sounds', 'Soft chimes and clicks', () => !isMuted(), (v) => setMuted(!v)),
+      toggle('soundOn', 'Sounds', 'Soft Astro chimes and pulses', () => !isMuted(), (v) => setMuted(!v)),
       toggle('music', 'Music', 'A dreamy space tune', () => isMusicOn(), (v) => {
         setMusic(v);
         if (v) startMusic();
@@ -84,6 +85,7 @@ export function openSettings(ui: UI) {
       }, 'Start a new colony'),
     ),
     h('div', { class: 'btn-row center' }, h('button', { class: 'btn btn-primary btn-wide', onclick: close }, 'Done')),
+    astroBadge(40),
   ]);
   return m;
 }
@@ -112,6 +114,7 @@ export function showAbout(ui: UI) {
   openModal(ui, 'about', 'About', (close) => [
     h('h2', { class: 'modal-title' }, 'Moonhaven'),
     h('p', { class: 'muted small' }, 'A cozy Moon colony. All art and sound are made in code.'),
+    astroBadge(48),
     h('div', { class: 'card' },
       h('b', {}, 'Your privacy'),
       h('p', { class: 'small' }, 'Moonhaven keeps your colony only on this device. No account, no ads, no tracking, and nothing is sent anywhere.'),

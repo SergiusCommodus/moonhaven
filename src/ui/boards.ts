@@ -61,7 +61,7 @@ function slotCard(_ui: UI, s: GameState, slot: CargoSlot, label: string, onGo: (
   const can = !slot.done && n >= slot.item.qty && !disabled;
   return h('div', { class: `slot${slot.done ? ' done' : ''}${can ? ' can' : ''}` },
     icon(ITEM_ICON[slot.item.id], 'ic big'),
-    h('b', { class: 'slot-n' }, slot.done ? '✓' : `${Math.min(n, slot.item.qty)}/${slot.item.qty}`),
+    h('b', { class: 'slot-n' }, slot.done ? icon('check', 'ic xs') : `${Math.min(n, slot.item.qty)}/${slot.item.qty}`),
     h('span', { class: 'small slot-name' }, R.itemName(slot.item)),
     h('span', { class: 'muted tiny' }, `${formatNum(slot.credits)}¢`),
     slot.done ? h('span', { class: 'slot-tag' }, label === 'Load' ? 'Loaded' : 'Shipped') : h('button', { class: `btn btn-tiny${can ? ' btn-go' : ''}`, disabled: !can, onclick: onGo }, label),
@@ -81,7 +81,7 @@ export function rocketWindowBlock(ui: UI): Node {
       sfx.plant();
       buzz(10);
       analytics.track('board_used', { board: 'rocket' });
-      ui.floatText(ui.centerOf(e.currentTarget as Element).x, ui.centerOf(e.currentTarget as Element).y - 20, 'Loaded!', '#B8F5C8');
+      ui.floatText(ui.centerOf(e.currentTarget as Element).x, ui.centerOf(e.currentTarget as Element).y - 20, 'Loaded!', 'var(--free)');
     }));
   });
   return h('div', { class: 'rocket-window' },

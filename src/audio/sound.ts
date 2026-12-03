@@ -1,5 +1,6 @@
 /**
- * Soft sounds made in code with the Web Audio API. No sound files.
+ * Soft sounds made in code with the Web Audio API, in the style of the Astro Nebula pack
+ * (soft chimes and gentle synth pulses). No sound files, no Hail Mary clip, no Suno tracks.
  * Sound is on by default; the mute choice is remembered.
  */
 import { storage } from '../platform/storage';
@@ -94,68 +95,166 @@ function noise(start: number, dur: number, gain: number, from: number, to: numbe
   src.start(t0);
 }
 
+// ---------- Astro Nebula style: soft chimes and gentle synth pulses ----------
+// Like the Astro Nebula sound pack, everything is built from two voices, all made in code:
+//  - chime: a soft bell (a sine plus two quiet overtones) that rings out into a little space echo;
+//  - pulse: a rounded synth blip (a filtered triangle) with a gentle attack.
+// Nothing is loaded from files, so there is nothing to license.
+
+let space: GainNode | null = null;
+
+/** A short, soft echo that chimes ring into (made once, shared). */
+function spaceBus(a: AudioContext): GainNode | null {
+  if (!master) return null;
+  if (space) return space;
+  space = a.createGain();
+  space.gain.value = 0.22;
+  const d = a.createDelay(1);
+  d.delayTime.value = 0.23;
+  const fb = a.createGain();
+  fb.gain.value = 0.32;
+  const lp = a.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 2600;
+  space.connect(d);
+  d.connect(lp).connect(fb).connect(d);
+  lp.connect(master);
+  return space;
+}
+
+function chime(freq: number, start: number, dur: number, gain = 0.09) {
+  const a = audio();
+  if (!a || !master) return;
+  const t0 = a.currentTime + start;
+  const out = a.createGain();
+  out.gain.setValueAtTime(0.0001, t0);
+  out.gain.exponentialRampToValueAtTime(gain, t0 + 0.008);
+  out.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  out.connect(master);
+  const sb = spaceBus(a);
+  if (sb) out.connect(sb);
+  for (const [mult, g] of [[1, 1], [2.0, 0.28], [3.01, 0.1]] as const) {
+    const o = a.createOscillator();
+    const og = a.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq * mult, t0);
+    og.gain.value = g;
+    o.connect(og).connect(out);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+  }
+}
+
+function pulse(freq: number, start: number, dur: number, gain = 0.07, slideTo?: number) {
+  const a = audio();
+  if (!a || !master) return;
+  const t0 = a.currentTime + start;
+  const o = a.createOscillator();
+  o.type = 'triangle';
+  o.frequency.setValueAtTime(freq, t0);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
+  const f = a.createBiquadFilter();
+  f.type = 'lowpass';
+  f.Q.value = 0.7;
+  f.frequency.setValueAtTime(freq * 4, t0);
+  f.frequency.exponentialRampToValueAtTime(Math.max(200, freq * 1.2), t0 + dur);
+  const g = a.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain, t0 + Math.min(0.03, dur / 3));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(f).connect(g).connect(master);
+  o.start(t0);
+  o.stop(t0 + dur + 0.05);
+}
+
+// Notes (a calm major pentatonic around C, like the Astro chimes).
+const N = { G3: 196, C4: 261.6, E4: 329.6, G4: 392, A4: 440, C5: 523.3, D5: 587.3, E5: 659.3, G5: 784, A5: 880, C6: 1046.5, D6: 1174.7, E6: 1318.5 };
+
 export const sfx = {
-  tap: () => tone(660, 0, 0.08, { type: 'triangle', gain: 0.07 }),
-  /** A soft mechanical click for buttons. */
-  click: () => {
-    tone(1800, 0, 0.025, { type: 'square', gain: 0.018 });
-    tone(900, 0.012, 0.04, { type: 'sine', gain: 0.03 });
-  },
+  /** Astro "like": a tiny soft pulse. */
+  tap: () => pulse(N.A5, 0, 0.09, 0.05),
+  /** Astro "unlike" length: the softest tick. */
+  click: () => pulse(N.E6, 0, 0.05, 0.025),
   /** Countdown beep (higher on the last one). */
-  beep: (last = false) => tone(last ? 1320 : 880, 0, last ? 0.35 : 0.14, { type: 'sine', gain: 0.08 }),
+  beep: (last = false) => pulse(last ? N.E6 : N.A5, 0, last ? 0.35 : 0.14, 0.07),
   vent: () => noise(0, 1.2, 0.06, 4000, 900),
   /** Separation thunk. */
   thunk: () => {
     tone(140, 0, 0.25, { type: 'sine', gain: 0.12, slideTo: 70 });
     noise(0, 0.3, 0.05, 2000, 300);
   },
-  open: () => tone(523, 0, 0.12, { type: 'sine', gain: 0.09, slideTo: 659 }),
+  /** Astro "send": a rising two note chime. */
+  open: () => {
+    chime(N.C5, 0, 0.35, 0.06);
+    chime(N.G5, 0.06, 0.45, 0.05);
+  },
   plant: () => {
-    tone(392, 0, 0.12, { type: 'triangle', gain: 0.12 });
-    tone(523, 0.08, 0.16, { type: 'triangle', gain: 0.1 });
+    pulse(N.G4, 0, 0.14, 0.09);
+    pulse(N.C5, 0.08, 0.18, 0.08);
   },
-  harvest: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.07, 0.22, { type: 'sine', gain: 0.12 })),
-  coins: () => [880, 1175, 1397].forEach((f, i) => tone(f, i * 0.05, 0.14, { type: 'triangle', gain: 0.08 })),
+  harvest: () => [N.C5, N.E5, N.G5, N.C6].forEach((f, i) => chime(f, i * 0.07, 0.5, 0.07)),
+  coins: () => [N.A5, N.D6, N.E6].forEach((f, i) => chime(f, i * 0.05, 0.35, 0.05)),
+  /** Astro "status": two low soft pulses. */
   build: () => {
-    tone(196, 0, 0.18, { type: 'triangle', gain: 0.14 });
-    tone(262, 0.12, 0.18, { type: 'triangle', gain: 0.12 });
+    pulse(N.G3, 0, 0.2, 0.11);
+    pulse(N.C4, 0.12, 0.22, 0.1);
   },
-  done: () => [392, 523, 659].forEach((f, i) => tone(f, i * 0.09, 0.3, { type: 'sine', gain: 0.1 })),
+  done: () => [N.G4, N.C5, N.E5].forEach((f, i) => chime(f, i * 0.09, 0.6, 0.07)),
   launch: () => {
     noise(0, 1.6, 0.18, 300, 2400);
     tone(110, 0, 1.4, { type: 'sine', gain: 0.1, slideTo: 330 });
   },
   land: () => {
     noise(0, 0.8, 0.12, 1800, 200);
-    tone(330, 0.6, 0.25, { type: 'sine', gain: 0.1 });
+    chime(N.E5, 0.6, 0.6, 0.07);
   },
-  chime: () => [659, 880, 988, 1319].forEach((f, i) => tone(f, i * 0.12, 0.5, { type: 'sine', gain: 0.1 })),
-  stamp: () => [784, 988, 1175].forEach((f, i) => tone(f, i * 0.08, 0.25, { type: 'triangle', gain: 0.09 })),
-  soft: () => tone(440, 0, 0.15, { type: 'sine', gain: 0.06, slideTo: 392 }),
+  /** Astro "notify": a four note chime. */
+  chime: () => [N.E5, N.A5, N.D6, N.E6].forEach((f, i) => chime(f, i * 0.12, 0.8, 0.06)),
+  /** Astro "rsvp": a bright three note chime. */
+  stamp: () => [N.G5, N.D6, N.E6].forEach((f, i) => chime(f, i * 0.08, 0.5, 0.06)),
+  /** Astro "receive": softer, one falling pulse. */
+  soft: () => pulse(N.A4, 0, 0.18, 0.05, N.G4),
+  /** Astro "lockin": a friendly two step. */
   hi: () => {
-    tone(587, 0, 0.1, { type: 'sine', gain: 0.09 });
-    tone(784, 0.09, 0.14, { type: 'sine', gain: 0.09 });
+    chime(N.D5, 0, 0.3, 0.06);
+    chime(N.G5, 0.09, 0.4, 0.06);
   },
+  /** Astro "beacon": a little rising pulse with a chime on top. */
   pop: () => {
-    tone(880, 0, 0.1, { type: 'sine', gain: 0.08, slideTo: 1320 });
-    tone(1320, 0.08, 0.14, { type: 'triangle', gain: 0.05 });
+    pulse(N.A5, 0, 0.12, 0.06, N.E6);
+    chime(N.E6, 0.08, 0.35, 0.04);
   },
-  mail: () => [784, 659, 988].forEach((f, i) => tone(f, i * 0.11, 0.3, { type: 'triangle', gain: 0.09 })),
+  mail: () => [N.G5, N.E5, N.A5].forEach((f, i) => chime(f, i * 0.11, 0.5, 0.06)),
+  /** Astro "birth", short version: rising chimes over a soft shimmer. */
   levelUp: () => {
-    [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.1, 0.35, { type: 'triangle', gain: 0.11 }));
-    [1047, 1319, 1568].forEach((f) => tone(f, 0.45, 0.9, { type: 'sine', gain: 0.07 }));
-    noise(0.4, 0.6, 0.04, 6000, 1500);
+    [N.C5, N.E5, N.G5, N.C6].forEach((f, i) => chime(f, i * 0.1, 0.6, 0.07));
+    [N.C6, N.E6].forEach((f) => chime(f, 0.45, 1.4, 0.04));
+    pulse(N.C4, 0.4, 0.9, 0.06);
+    noise(0.4, 0.6, 0.03, 6000, 1500);
   },
 };
 
-// ---------- Gentle background music ----------
-// A slow, dreamy chord loop made of soft sine pads and a sparse twinkly melody.
+// ---------- Music: the code made station, and a plug for Astro FM ----------
+// The music is a "station". Today there is one: Moonhaven's own slow chord loop, made in code.
+// Astro FM stations (Space Radio) can be plugged in later with registerStation(): give it an
+// id, a name, and play/stop functions (for example, one that streams an <audio> element from
+// the Astro radio host). Nothing outside the game is loaded until a station like that is added.
+
+export interface MusicStation {
+  id: string;
+  name: string;
+  /** Start playing (called after a tap, so phones allow sound). */
+  play(): void;
+  stop(): void;
+}
 
 const MUSIC_KEY = 'moonhaven.music';
+const STATION_KEY = 'moonhaven.station';
 let musicOn = storage.get(MUSIC_KEY) !== '0';
 let musicTimer = 0;
 let musicBus: GainNode | null = null;
 let musicStep = 0;
+let playing: MusicStation | null = null;
 
 const CHORDS = [
   [261.6, 329.6, 392.0, 493.9], // Cmaj7
@@ -210,6 +309,51 @@ function musicBar() {
   musicStep++;
 }
 
+/** Moonhaven's own music, made in code. Always there; the default station. */
+const homeStation: MusicStation = {
+  id: 'moonhaven',
+  name: 'Moonhaven Nights',
+  play() {
+    if (musicTimer) return;
+    musicBar();
+    musicTimer = window.setInterval(musicBar, 4800);
+  },
+  stop() {
+    clearInterval(musicTimer);
+    musicTimer = 0;
+    if (musicBus && ctx) {
+      musicBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3);
+      const old = musicBus;
+      musicBus = null;
+      setTimeout(() => old.disconnect(), 1500);
+    }
+  },
+};
+
+const stations = new Map<string, MusicStation>([[homeStation.id, homeStation]]);
+
+/** Plug in another station (for example an Astro FM channel). */
+export function registerStation(s: MusicStation) {
+  stations.set(s.id, s);
+}
+
+export function listStations(): { id: string; name: string }[] {
+  return [...stations.values()].map((s) => ({ id: s.id, name: s.name }));
+}
+
+function currentStation(): MusicStation {
+  return stations.get(storage.get(STATION_KEY) ?? '') ?? homeStation;
+}
+
+/** Switch stations (the choice is remembered). Falls back to the home station if unknown. */
+export function setStation(id: string) {
+  storage.set(STATION_KEY, stations.has(id) ? id : homeStation.id);
+  if (playing) {
+    stopMusic();
+    startMusic();
+  }
+}
+
 export function isMusicOn() {
   return musicOn;
 }
@@ -221,22 +365,16 @@ export function setMusic(on: boolean) {
   else stopMusic();
 }
 
-/** Starts the music loop (only after a tap, so phones allow it). */
+/** Starts the music (only after a tap, so phones allow it). */
 export function startMusic() {
-  if (!musicOn || musicTimer) return;
-  musicBar();
-  musicTimer = window.setInterval(musicBar, 4800);
+  if (!musicOn || playing) return;
+  playing = currentStation();
+  playing.play();
 }
 
 function stopMusic() {
-  clearInterval(musicTimer);
-  musicTimer = 0;
-  if (musicBus && ctx) {
-    musicBus.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.3);
-    const old = musicBus;
-    musicBus = null;
-    setTimeout(() => old.disconnect(), 1500);
-  }
+  playing?.stop();
+  playing = null;
 }
 
 // ---------- Ambience: the colony's soft background hum ----------

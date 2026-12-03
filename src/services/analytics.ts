@@ -20,6 +20,7 @@ export interface AnalyticsEvents {
   care_package_opened: { source: string };
   prestige: { craters: number; level: number };
   photo_taken: { frame: string };
+  look_changed: { look: string };
   session_end: { playMs: number };
   offline_return: { awayMs: number };
   error: { message: string };

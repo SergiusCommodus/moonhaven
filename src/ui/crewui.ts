@@ -36,8 +36,8 @@ export function fixNeed(ui: UI, id: string) {
   ui.world.crewWave(id);
   const pos = ui.world.crewScreenPos(id);
   if (pos) {
-    ui.floatText(pos.x, pos.y - 30, '❤', '#FF8FB8');
-    ui.floatText(pos.x, pos.y - 4, `+${BALANCE.crew.needMood} cheer`, '#FFB3D1');
+    ui.floatText(pos.x, pos.y - 30, 'Hi!', 'var(--pink)');
+    ui.floatText(pos.x, pos.y - 4, `+${BALANCE.crew.needMood} cheer`, 'var(--pink)');
   }
   ui.toast(`${first(id)}: “${r.value!.thanks}”`, 'good', 'heart');
   return true;
@@ -74,7 +74,7 @@ export function crewPanel(ui: UI, focus?: string): Node {
           face(ui, cs.id, 'crew-portrait'),
           h('div', { class: 'grow' },
             h('b', {}, p.name),
-            h('div', { class: 'crew-tags' }, h('span', { class: `skill skill-${p.skill}`, title: SKILL_HELPS[p.skill] }, `${SKILL_ICON[p.skill]} ${SKILL_LABEL[p.skill]}`), h('span', { class: 'muted small' }, p.quirk)),
+            h('div', { class: 'crew-tags' }, h('span', { class: `skill skill-${p.skill}`, title: SKILL_HELPS[p.skill] }, icon(SKILL_ICON[p.skill], 'ic xs'), ` ${SKILL_LABEL[p.skill]}`), h('span', { class: 'muted small' }, p.quirk)),
             h('div', { class: 'crew-mood' },
               h('span', { class: 'moodbar' }, h('i', { style: `transform:scaleX(${(cs.mood / 100).toFixed(2)})` })),
               h('span', { class: `mood mood-${label.toLowerCase()}` }, label),
@@ -132,7 +132,7 @@ export function moduleCrewBlock(ui: UI, m: ModuleState): Node {
   const slots = C.slotsOf(m);
   const bonus = R.crewBonus(s, m);
   const faces = h('div', { class: 'crew-faces' });
-  for (const w of workers) faces.append(h('button', { class: 'face-btn', 'aria-label': first(w.id), onclick: () => ui.openCrew(w.id) }, face(ui, w.id), C.matches(w.id, m.kind) ? h('span', { class: 'face-star' }, '★') : null));
+  for (const w of workers) faces.append(h('button', { class: 'face-btn', 'aria-label': first(w.id), onclick: () => ui.openCrew(w.id) }, face(ui, w.id), C.matches(w.id, m.kind) ? h('span', { class: 'face-star' }, icon('star', 'ic xs')) : null));
   for (let i = workers.length; i < slots; i++) faces.append(h('span', { class: 'face-empty' }, '+'));
   return h('div', { class: 'crew-block' },
     h('div', { class: 'grow' },

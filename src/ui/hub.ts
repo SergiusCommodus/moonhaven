@@ -112,7 +112,7 @@ function tripCard(ui: UI, e: Expedition): Node {
     log,
     back
       ? h('div', { class: 'rover-finds' },
-          h('div', { class: 'small' }, h('b', {}, 'Bringing home: '), `${f.credits} credits`, f.parts ? `, ${f.parts} parts` : '', ks ? `, ${ks.icon} ${ks.name}` : '', f.stamp ? ', a new stamp' : ''),
+          h('div', { class: 'small' }, h('b', {}, 'Bringing home: '), `${f.credits} credits`, f.parts ? `, ${f.parts} parts` : '', ks ? `, ${ks.name}` : '', f.stamp ? ', a new stamp' : ''),
           h('button', { class: 'btn btn-go', 'data-hint': 'rover-collect', onclick: () => collect(ui, e.id) }, 'Welcome home'),
         )
       : null,
@@ -128,7 +128,7 @@ function collect(ui: UI, id: string) {
   analytics.track('expedition_return', { minutes: Math.round((e.returnsAt - e.startedAt) / 60_000), stamp: !!e.finds.stamp });
   const ks = e.finds.keepsake ? keepsake(e.finds.keepsake) : undefined;
   ui.reward({ x: window.innerWidth / 2, y: window.innerHeight / 2 }, e.finds.credits, e.finds.parts);
-  if (ks) ui.toast(`Found: ${ks.icon} ${ks.name}. It is on your shelf.`, 'good', 'gift');
+  if (ks) ui.toast(`Found: ${ks.name}. It is on your shelf.`, 'good', ks.icon);
   ui.showLetter(V.firstName(e.crewId), e.letter);
 }
 
@@ -154,7 +154,7 @@ function roverTab(ui: UI): Node {
         h('button', { class: `pick${pickCrew === c.id ? ' sel' : ''}`, 'aria-label': p.name, onclick: () => { pickCrew = c.id; sfx.tap(); ui.sheet.refresh(); } },
           face(ui, c.id),
           h('span', { class: 'tiny' }, p.name.split(' ')[0]),
-          p.skill === 'navigator' ? h('span', { class: 'pick-star', title: SKILL_LABEL.navigator }, SKILL_ICON.navigator) : null,
+          p.skill === 'navigator' ? h('span', { class: 'pick-star', title: SKILL_LABEL.navigator }, icon(SKILL_ICON.navigator, 'ic xs')) : null,
         ),
       );
     }
@@ -180,13 +180,13 @@ function roverTab(ui: UI): Node {
     box.append(...([
       ui.label('Who drives?'),
       home.length ? crewRow : h('p', { class: 'muted small' }, 'Everyone is out. They will be back soon.'),
-      h('p', { class: 'muted tiny' }, `${SKILL_ICON.navigator} Navigators drive 20% faster and find 25% more.`),
+      h('p', { class: 'muted tiny' }, icon(SKILL_ICON.navigator, 'ic xs'), ' Navigators drive 20% faster and find 25% more.'),
       ui.label('Where to?'),
       routes,
       pr
         ? h('div', { class: 'card rover-plan' },
             h('b', {}, 'They will bring home'),
-            h('div', { class: 'small' }, `${pr.credits} credits`, pr.parts ? `, ${pr.parts} parts` : '', ks ? `, ${ks.icon} ${ks.name}` : '', pr.stamp ? ', a new stamp' : '', ' and a letter home.'),
+            h('div', { class: 'small' }, `${pr.credits} credits`, pr.parts ? `, ${pr.parts} parts` : '', ks ? `, ${ks.name}` : '', pr.stamp ? ', a new stamp' : '', ' and a letter home.'),
             h('div', { class: 'muted tiny' }, 'Nothing can go wrong out there. They stop working while away.'),
           )
         : null,

@@ -23,7 +23,7 @@ function eventTab(ui: UI): Node {
     const p = s.events[e.id];
     box.append(
       h('div', { class: 'card event-head', style: `--accent:${e.theme.accent}` },
-        h('span', { class: 'event-ic' }, e.theme.icon),
+        h('span', { class: 'event-ic' }, icon(e.theme.icon)),
         h('div', { class: 'grow' },
           h('b', { class: 'hero-title' }, e.name),
           h('div', { class: 'small' }, e.blurb),
@@ -38,7 +38,7 @@ function eventTab(ui: UI): Node {
       box.append(
         h('div', { class: `card goal${claimed ? ' claimed' : done ? ' done' : ''}` },
           h('div', { class: 'row' },
-            h('span', { class: 'goal-check' }, claimed ? '✓' : done ? '★' : String(i + 1)),
+            h('span', { class: 'goal-check' }, claimed ? icon('check', 'ic xs') : done ? icon('star', 'ic xs') : String(i + 1)),
             h('div', { class: 'grow' },
               h('b', {}, g.text),
               h('div', { class: 'meter' }, h('i', { style: `transform:scaleX(${(prog / g.target).toFixed(3)})` })),
@@ -54,7 +54,7 @@ function eventTab(ui: UI): Node {
                     buzz(16);
                     ui.reward({ x: window.innerWidth / 2, y: window.innerHeight / 2 }, g.reward.credits ?? 0, g.reward.parts ?? 0);
                     const k = g.reward.keepsake ? keepsake(g.reward.keepsake) : undefined;
-                    if (k) ui.toast(`${k.icon} ${k.name} is up on the base!`, 'good', 'gift');
+                    if (k) ui.toast(`${k.name} is up on the base!`, 'good', k.icon);
                     if (r.value!.final) ui.toast(`${e.name} complete! A festival Care Package is in Gifts.`, 'good', 'gift');
                   },
                 }, 'Collect')
@@ -94,9 +94,9 @@ export function applyEventTheme(root: HTMLElement) {
 /** A tiny map of a colony (used for snapshots and friend visits). */
 export function miniMap(mods: ColonySnapshot['modules']): Node {
   const grid = h('div', { class: 'minimap' });
-  const ic: Record<string, string> = { habitat: '🏠', greenhouse: '🌱', solar: '☀️', galley: '🍳' };
+  const ic: Record<string, string> = { habitat: 'home', greenhouse: 'greenhouse', solar: 'solar', galley: 'dinner' };
   for (const m of mods) {
-    grid.append(h('span', { class: `mm mm-${m.kind}`, style: `grid-column:${m.col + 1} / span ${m.width};grid-row:${m.row + 1}`, title: `${BALANCE.modules[m.kind].name} level ${m.level}` }, ic[m.kind] ?? '■', h('small', {}, String(m.level))));
+    grid.append(h('span', { class: `mm mm-${m.kind}`, style: `grid-column:${m.col + 1} / span ${m.width};grid-row:${m.row + 1}`, title: `${BALANCE.modules[m.kind].name} level ${m.level}` }, icon(ic[m.kind] ?? 'build', 'ic xs'), h('small', {}, String(m.level))));
   }
   return grid;
 }
@@ -109,7 +109,7 @@ export function craterBlock(ui: UI): Node {
   box.append(
     h('div', { class: `card crater-card${E.craterUnlocked(s) ? ' ready' : ''}` },
       h('div', { class: 'row' },
-        h('span', { class: 'event-ic' }, '🌋'),
+        h('span', { class: 'event-ic' }, icon('crater')),
         h('div', { class: 'grow' },
           h('b', {}, 'New Crater'),
           h('div', { class: 'small muted' }, E.craterUnlocked(s)
@@ -142,9 +142,9 @@ function confirmCrater(ui: UI) {
   openModal(ui, 'crater', 'Found a New Crater?', (close) => [
     h('p', { class: 'small' }, 'Here is exactly what happens. Nothing else changes.'),
     h('div', { class: 'section-label' }, 'Comes with you'),
-    h('ul', { class: 'plan-list keep' }, ...plan.keeps.map((k) => h('li', {}, '✓ ', k))),
+    h('ul', { class: 'plan-list keep' }, ...plan.keeps.map((k) => h('li', {}, icon('check', 'ic xs'), ' ', k))),
     h('div', { class: 'section-label' }, 'Starts fresh'),
-    h('ul', { class: 'plan-list fresh' }, ...plan.fresh.map((k) => h('li', {}, '↺ ', k))),
+    h('ul', { class: 'plan-list fresh' }, ...plan.fresh.map((k) => h('li', {}, icon('swap', 'ic xs'), ' ', k))),
     h('label', { class: 'small name-field' }, 'New colony name (optional) ',
       h('input', { type: 'text', maxlength: '24', value: name, oninput: (e: Event) => { name = (e.target as HTMLInputElement).value; } }),
     ),

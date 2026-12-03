@@ -26,6 +26,8 @@ import './friends';
 import { FirstSteps, HarvestSwipes } from './firststeps';
 import { moduleExtras } from './modextras';
 import { fillableOnBoards, ordersPanel, rocketWindowBlock, type BoardTab } from './boards';
+import { skyPage, syncLook } from './brand';
+import type { Tone } from './theme';
 
 const MODULE_BLURB: Record<ModuleKind, string> = {
   habitat: 'Home sweet dome. Your crew rest here and get their cheer back.',
@@ -45,11 +47,14 @@ export const ITEM_ICON: Record<CropId | RecipeId, IconName> = {
   pie: 'pie',
 };
 
-const GIVER_COLORS = ['#D2558E', '#1FB8A0', '#7C5CFF', '#D99A2B', '#F2A65A'];
+/** Avatar colors for people on Earth: Astro group colors from the kit. */
+const GIVER_COLORS = ['#D2558E', '#1FB8A0', '#7C5CFF', '#D99A2B', '#E0864A'];
 
 export class UI {
   readonly root: HTMLElement;
   readonly sheet: Sheet;
+  /** Which page of the Collection Book is showing. */
+  bookPage: 'stamps' | 'sky' = 'stamps';
   private hud!: HTMLElement;
   private bar!: HTMLElement;
   private creditsPill!: HTMLElement;
@@ -89,6 +94,7 @@ export class UI {
     private openDev: () => void,
   ) {
     this.root = root;
+    syncLook(this);
     this.buildChrome();
     this.sheet = new Sheet(root, () => {
       this.world.focus(null);
@@ -139,8 +145,8 @@ export class UI {
     this.levelBtn = h('button', { class: 'level-btn', 'aria-label': 'Colony level', 'data-hint': 'level', onclick: () => this.openColony() }) as HTMLButtonElement;
     this.levelBtn.append(svg, this.levelNum);
     this.hubNote = h('span', { class: 'badge', hidden: true });
-    this.hubBtn = h('button', { class: 'round-btn hub-btn', 'aria-label': 'Moon Life: goals, rover and gifts', 'data-hint': 'hub', onclick: () => openHub(this) }, icon('target'), this.hubNote) as HTMLButtonElement;
-    this.mailBtn = h('button', { class: 'round-btn mail-btn', hidden: true, 'aria-label': 'Mail from Earth', onclick: () => this.openMail() }, icon('mail')) as HTMLButtonElement;
+    this.hubBtn = h('button', { class: 'round-btn tile tone-bill hub-btn', 'aria-label': 'Moon Life: goals, rover and gifts', 'data-hint': 'hub', onclick: () => openHub(this) }, icon('target'), this.hubNote) as HTMLButtonElement;
+    this.mailBtn = h('button', { class: 'round-btn tile tone-report mail-btn', hidden: true, 'aria-label': 'Mail from Earth', onclick: () => this.openMail() }, icon('mail')) as HTMLButtonElement;
 
     this.hud = h(
       'div',
@@ -150,12 +156,12 @@ export class UI {
         this.mailBtn,
         this.levelBtn,
         this.hubBtn,
-        h('button', { class: 'round-btn', 'aria-label': 'Photo mode', 'data-hint': 'photo', onclick: () => this.postcard() }, icon('camera')),
-        h('button', { class: 'round-btn', 'aria-label': 'Settings', onclick: () => openSettings(this) }, icon('settings')),
+        h('button', { class: 'round-btn tile tone-reply', 'aria-label': 'Photo mode', 'data-hint': 'photo', onclick: () => this.postcard() }, icon('camera')),
+        h('button', { class: 'round-btn tile tone-copy', 'aria-label': 'Settings', onclick: () => openSettings(this) }, icon('settings')),
       ),
     );
 
-    const btn = (name: string, ic: IconName, label: string, fn: () => void) => {
+    const btn = (name: string, ic: IconName, label: string, tone: Tone, fn: () => void) => {
       const badge = h('span', { class: 'badge', hidden: true });
       this.badges[name] = badge;
       const b = h('button', {
@@ -171,18 +177,18 @@ export class UI {
           }
           fn();
         },
-      }, h('span', { class: 'barbtn-ic' }, icon(ic)), h('span', { class: 'lbl' }, label), badge);
+      }, h('span', { class: `barbtn-ic tile tone-${tone}` }, icon(ic)), h('span', { class: 'lbl' }, label), badge);
       this.barBtns[name] = b;
       return b;
     };
     this.bar = h(
       'nav',
       { class: 'bar' },
-      btn('build', 'build', 'Build', () => this.openBuild()),
-      btn('rocket', 'rocket', 'Rocket', () => this.openRocket()),
-      btn('orders', 'orders', 'Orders', () => this.openOrders()),
-      btn('pantry', 'pantry', 'Pantry', () => this.openPantry()),
-      btn('crew', 'crew', 'Crew', () => this.openCrew()),
+      btn('build', 'build', 'Build', 'plan', () => this.openBuild()),
+      btn('rocket', 'rocket', 'Rocket', 'people', () => this.openRocket()),
+      btn('orders', 'orders', 'Orders', 'invite', () => this.openOrders()),
+      btn('pantry', 'pantry', 'Pantry', 'comms', () => this.openPantry()),
+      btn('crew', 'crew', 'Crew', 'profile', () => this.openCrew()),
     );
     this.toasts = h('div', { class: 'toasts', 'aria-live': 'polite' });
     this.placeBar = h('div', { class: 'placebar', hidden: true });
@@ -236,6 +242,7 @@ export class UI {
     this.moonMan.update();
     this.firstSteps.update();
     applyEventTheme(this.root);
+    syncLook(this);
     tickTimers(this.root, t);
     this.maybeLevelUp();
   }
@@ -275,7 +282,7 @@ export class UI {
 
   // ---------- Feedback ----------
 
-  toast(text: string, kind: 'info' | 'good' | 'stamp' = 'info', ic?: IconName) {
+  toast(text: string, kind: 'info' | 'good' | 'stamp' = 'info', ic?: IconName | string) {
     const el = h('div', { class: `toast toast-${kind}` }, ic ? icon(ic) : null, h('span', {}, text));
     this.toasts.append(el);
     while (this.toasts.children.length > 3) this.toasts.firstElementChild?.remove();
@@ -288,7 +295,7 @@ export class UI {
     this.toast(text);
   }
 
-  floatText(x: number, y: number, text: string, color = '#FFF4E0') {
+  floatText(x: number, y: number, text: string, color = 'var(--ink)') {
     const half = Math.min(window.innerWidth / 2 - 4, text.length * 5.2 + 10);
     const cx = Math.max(half + 4, Math.min(window.innerWidth - half - 4, x));
     const el = h('div', { class: 'float', style: `left:${cx}px;top:${y}px;color:${color}` }, text);
@@ -313,7 +320,7 @@ export class UI {
       const st = STAMPS.find((s) => s.id === id);
       if (!st) return;
       setTimeout(() => {
-        this.toast(`${st.icon}  New stamp: ${st.title}`, 'stamp');
+        this.toast(`New stamp: ${st.title}`, 'stamp', st.icon);
         sfx.stamp();
       }, i * 500);
     });
@@ -368,7 +375,7 @@ export class UI {
     if (m.kind === 'solar' && s.solarBank >= Math.max(5, R.solarCap(s) * 0.1) && !R.isBusy(m, t)) {
       const r = this.store.act((st) => R.collectSolar(st));
       if (r.ok && pos) {
-        this.floatText(pos.x, pos.y, `+${r.value} credits`, '#F6D27A');
+        this.floatText(pos.x, pos.y, `+${r.value} credits`, 'var(--amber)');
         this.reward(pos, r.value!);
       }
       return;
@@ -400,7 +407,7 @@ export class UI {
       if (t >= pod.arrivesAt) {
         const r = this.store.act((st, tt) => R.collectPod(st, pod.id, tt));
         if (r.ok) {
-          this.floatText(pads.x - 30, pads.y + 20, `+${r.value!.credits} credits  +${r.value!.parts} parts`, '#F6D27A');
+          this.floatText(pads.x - 30, pads.y + 20, `+${r.value!.credits} credits  +${r.value!.parts} parts`, 'var(--amber)');
           this.reward({ x: pads.x - 30, y: pads.y + 30 }, r.value!.credits, r.value!.parts);
           did = true;
         }
@@ -410,7 +417,7 @@ export class UI {
     if (s.rocket.status === 'landed') {
       const r = this.store.act((st, tt) => R.unloadRocket(st, tt));
       if (r.ok) {
-        this.floatText(pads.x, pads.y - 20, `+${r.value!.credits} credits  +${r.value!.parts} parts`, '#F6D27A');
+        this.floatText(pads.x, pads.y - 20, `+${r.value!.credits} credits  +${r.value!.parts} parts`, 'var(--amber)');
         this.reward(pads, r.value!.credits, r.value!.parts);
         did = true;
         // The rocket stays on the pad with cargo slots open until it departs.
@@ -437,7 +444,7 @@ export class UI {
     const pos = this.world.crewScreenPos(id);
     if (r.ok && pos) {
       this.speech(pos.x, pos.y - 34, `${c.name.split(' ')[0]}: ${r.value}`);
-      if (hiReady) this.floatText(pos.x, pos.y - 4, `+${BALANCE.crew.sayHi.mood} cheer`, '#FFB3D1');
+      if (hiReady) this.floatText(pos.x, pos.y - 4, `+${BALANCE.crew.sayHi.mood} cheer`, 'var(--pink)');
     }
   }
 
@@ -476,7 +483,7 @@ export class UI {
     const parts = entries.map(([c, n]) => `+${n} ${BALANCE.crops[c].short}`);
     this.world.harvestFx(moduleId, entries.map(([c]) => c));
     if (pos) {
-      this.floatText(pos.x, pos.y, parts.join('  '), '#B8F5C8');
+      this.floatText(pos.x, pos.y, parts.join('  '), 'var(--free)');
       for (const [c, n] of entries) flyTo(this.root, pos, this.pantryBtn, ITEM_ICON[c], n);
     }
     sfx.harvest();
@@ -488,7 +495,7 @@ export class UI {
     const r = this.store.act((st, t) => R.plantAll(st, moduleId, crop, t));
     if (!this.fail(r)) return;
     const pos = this.world.moduleScreenPos(moduleId);
-    if (pos) this.floatText(pos.x, pos.y, `Planted ${r.value} ${BALANCE.crops[crop].short}`, '#B8F5C8');
+    if (pos) this.floatText(pos.x, pos.y, `Planted ${r.value} ${BALANCE.crops[crop].short}`, 'var(--free)');
     this.world.plantFx(moduleId);
     sfx.plant();
     this.sheet.close();
@@ -1194,13 +1201,20 @@ export class UI {
         h('p', { class: 'muted small' }, 'Earn XP by harvesting, filling orders, building, upgrading, landing rockets and cooking.'),
       );
       box.append(this.label('New Crater'), craterBlock(this));
-      box.append(this.label(`Collection Book · ${s.stamps.length} of ${STAMPS.length}`));
+      box.append(this.label('Collection Book'));
+      const page = (id: 'stamps' | 'sky', text: string) =>
+        h('button', { class: `tab${this.bookPage === id ? ' sel' : ''}`, role: 'tab', 'aria-selected': String(this.bookPage === id), onclick: () => { sfx.tap(); this.bookPage = id; this.sheet.refresh(); } }, text);
+      box.append(h('div', { class: 'tabs book-tabs', role: 'tablist' }, page('stamps', `Stamps · ${s.stamps.length} of ${STAMPS.length}`), page('sky', 'Sky')));
+      if (this.bookPage === 'sky') {
+        box.append(skyPage(this));
+        return box;
+      }
       const grid = h('div', { class: 'stamps' });
       for (const st of STAMPS) {
         const got = s.stamps.includes(st.id);
         grid.append(
           h('div', { class: `stamp${got ? ' got' : ''}${st.rare ? ' rare' : ''}`, title: st.hint },
-            h('span', { class: 'stamp-icon' }, got ? st.icon : '?'),
+            h('span', { class: 'stamp-icon' }, got ? icon(st.icon) : '?'),
             h('b', {}, got ? st.title : '???'),
             h('span', { class: 'muted tiny' }, st.hint),
           ),

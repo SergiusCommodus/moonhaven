@@ -1,4 +1,5 @@
-import { ICON, type IconName } from './dom';
+import { tintOf } from './icons';
+import { iconHtml, type IconName } from './dom';
 
 const reduced = () => document.documentElement.classList.contains('reduced');
 
@@ -14,8 +15,8 @@ export function flyTo(root: HTMLElement, from: { x: number; y: number }, target:
   const n = reduced() ? 1 : Math.max(1, Math.min(8, count));
   for (let i = 0; i < n; i++) {
     const el = document.createElement('div');
-    el.className = 'flyer';
-    el.innerHTML = ICON[name];
+    el.className = `flyer t-${tintOf(name)}`;
+    el.innerHTML = iconHtml(name);
     root.append(el);
     const sx = from.x + (Math.random() - 0.5) * 36;
     const sy = from.y + (Math.random() - 0.5) * 20;

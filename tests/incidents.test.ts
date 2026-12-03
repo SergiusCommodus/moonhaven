@@ -71,7 +71,7 @@ describe('gentle mishaps', () => {
     expect(s.incident).not.toBeNull();
     R.advance(s, T0 + 60 * MIN);
     expect(s.incident).toBeNull();
-    expect(s.log.at(-1)!.icon).toBe('☄️');
+    expect(s.log.at(-1)!.icon).toBe('meteor');
     for (const c of s.crew) expect(c.mood).toBeGreaterThan(40);
   });
 

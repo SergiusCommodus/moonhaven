@@ -12,7 +12,7 @@ import { now } from '../core/clock';
 import * as R from '../core/rules';
 import type { GameState } from '../core/state';
 import { analytics } from '../services/analytics';
-import { buzz, h } from './dom';
+import { buzz, h, icon } from './dom';
 import type { UI } from './App';
 
 const NAMES = ['Tranquil Acres', 'Crater Creek', 'Silver Hollow', 'Starlight Springs', 'Moonbeam Meadows', 'Lunar Lane', 'Copernicus Cove', 'Sea of Smiles', 'Rocket Ridge', 'Happy Hollow'];
@@ -64,7 +64,7 @@ export function askName(): Promise<string> {
       h('label', {}, 'Name your colony'),
       h('div', { class: 'boot-name-row' },
         input,
-        h('button', { type: 'button', class: 'boot-dice', 'aria-label': 'Another name', onclick: () => { pick = (pick + 1) % NAMES.length; input.value = NAMES[pick]; } }, '🎲'),
+        h('button', { type: 'button', class: 'boot-dice', 'aria-label': 'Another name', onclick: () => { pick = (pick + 1) % NAMES.length; input.value = NAMES[pick]; } }, icon('dice')),
       ),
       h('button', { type: 'submit', class: 'boot-go' }, 'Start'),
     );
@@ -108,7 +108,7 @@ export class HarvestSwipes {
   }
 
   private make(id: string): HTMLElement {
-    const knob = h('span', { class: 'swipe-knob' }, '🌾');
+    const knob = h('span', { class: 'swipe-knob' }, icon('crop'));
     const el = h('div', { class: 'swipe', role: 'button', 'aria-label': 'Swipe to harvest', tabindex: '0', 'data-hint': `swipe-${id}` }, knob, h('span', { class: 'swipe-text' }, 'Swipe to harvest'));
     let x0 = 0;
     let down = false;
@@ -212,7 +212,7 @@ export class FirstSteps {
     const n = FIRST_STEPS.filter((st) => st.done(s)).length;
     this.el.replaceChildren(
       h('div', { class: 'fs-head' }, h('b', {}, 'First steps'), h('span', { class: 'muted tiny' }, `${n} of ${FIRST_STEPS.length}`)),
-      h('ol', {}, ...FIRST_STEPS.map((st) => h('li', { class: st.done(s) ? 'done' : st === next ? 'next' : '' }, h('span', { class: 'fs-dot' }, st.done(s) ? '✓' : ''), st.text))),
+      h('ol', {}, ...FIRST_STEPS.map((st) => h('li', { class: st.done(s) ? 'done' : st === next ? 'next' : '' }, h('span', { class: 'fs-dot' }, st.done(s) ? icon('check', 'ic xs') : ''), st.text))),
       h('div', { class: 'muted tiny' }, 'Last step unlocks Solar power for good.'),
     );
   }

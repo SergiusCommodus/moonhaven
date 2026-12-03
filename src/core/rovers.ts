@@ -135,7 +135,7 @@ export function collectTrip(state: GameState, id: string, now: number): Result<E
   state.stats.expeditions = (state.stats.expeditions ?? 0) + 1;
   const stamps = [...gainXp(state, Math.round(8 + (route(e.routeId)?.hours ?? 1) * 6))];
   if (f.stamp) stamps.push(...award(state, f.stamp));
-  addLog(state, `${firstName(e.crewId)} came home from ${route(e.routeId)?.name.toLowerCase() ?? 'a drive'} with stories to tell.`, '🛻', now);
+  addLog(state, `${firstName(e.crewId)} came home from ${route(e.routeId)?.name.toLowerCase() ?? 'a drive'} with stories to tell.`, 'rover', now);
   // Keep only the last few finished trips for the log.
   const done = state.expeditions.filter((x) => x.done);
   if (done.length > 5) state.expeditions = state.expeditions.filter((x) => !x.done || done.slice(-5).includes(x));

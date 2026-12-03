@@ -228,6 +228,8 @@ export interface GameState {
   events: Record<string, EventProgress>;
   /** Older colonies kept as snapshots after founding a New Crater. */
   snapshots: ColonySnapshot[];
+  /** The Astro look picked on the Sky page (nebula, aurora, solar, deep). Looks only. */
+  look: string;
 }
 
 export interface IncidentState {
@@ -396,6 +398,7 @@ export function createNewState(now: number): GameState {
     moonMan: { nextPlayMs: 0, peeking: false, visits: 0, untilPlayMs: 0 },
     events: {},
     snapshots: [],
+    look: 'nebula',
   };
 }
 
@@ -464,6 +467,7 @@ export function migrate(raw: unknown, now: number): GameState {
     moonMan: { ...fresh.moonMan, ...(s.moonMan ?? {}) },
     events: s.events && typeof s.events === 'object' ? s.events : {},
     snapshots: Array.isArray(s.snapshots) ? s.snapshots : [],
+    look: typeof s.look === 'string' ? s.look : 'nebula',
   };
   if (merged.rocket.status === 'loading' && !merged.rocketWindow) merged.rocket.status = 'home';
   // Colonies from before the first-steps card skip it once they are past the start.

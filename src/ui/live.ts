@@ -7,7 +7,7 @@ import { incidentDef } from '../config/incidents';
 import { now } from '../core/clock';
 import { tapIncident, type IncidentEnd } from '../core/incidents';
 import { analytics } from '../services/analytics';
-import { buzz, h } from './dom';
+import { buzz, h, icon } from './dom';
 import type { UI } from './App';
 
 export class LiveLayer {
@@ -49,7 +49,7 @@ export class LiveLayer {
     const pips = h('span', { class: 'live-pips' });
     for (let i = 0; i < inc.needTaps; i++) pips.append(h('i', { class: i < inc.taps ? 'on' : '' }));
     this.card.replaceChildren(
-      h('span', { class: 'live-ic' }, def.icon),
+      h('span', { class: 'live-ic' }, icon(def.icon)),
       h('div', { class: 'grow' },
         h('b', {}, def.title),
         h('div', { class: 'small' }, def.says),
@@ -86,7 +86,7 @@ export class LiveLayer {
     const x = pos?.x ?? window.innerWidth / 2;
     const y = pos?.y ?? window.innerHeight / 2;
     this.ui.world.celebrate(x, y);
-    this.ui.floatText(x, y - 30, `Everyone +${end.mood} cheer`, '#FFB3D1');
+    this.ui.floatText(x, y - 30, `Everyone +${end.mood} cheer`, 'var(--pink)');
     this.ui.toast(end.line, 'good', 'heart');
     for (const c of this.ui.store.state.crew) this.ui.world.crewWave(c.id);
     this.lastId = null;
@@ -104,7 +104,7 @@ export function colonyLog(ui: UI, max = 12): Node {
   for (const l of lines) {
     const ago = t - l.at;
     const when = ago < 60_000 ? 'just now' : ago < 3_600_000 ? `${Math.round(ago / 60_000)} min ago` : ago < 86_400_000 ? `${Math.round(ago / 3_600_000)} h ago` : `${Math.round(ago / 86_400_000)} d ago`;
-    list.append(h('div', { class: 'log-line' }, h('span', { class: 'log-ic' }, l.icon), h('span', { class: 'grow small' }, l.text), h('span', { class: 'muted tiny' }, when)));
+    list.append(h('div', { class: 'log-line' }, h('span', { class: 'log-ic' }, icon(l.icon, 'ic sm')), h('span', { class: 'grow small' }, l.text), h('span', { class: 'muted tiny' }, when)));
   }
   return list;
 }

@@ -3,3 +3,6 @@ dist
 *.log
 .DS_Store
 .vite
+
+# Private Astro brand kit: kept on this computer only (the repo is public)
+brand/*.pdf

@@ -130,10 +130,10 @@ export const SKILL_LABEL: Record<Skill, string> = {
 };
 
 export const SKILL_ICON: Record<Skill, string> = {
-  greenThumb: '🌱',
-  tinkerer: '🔧',
-  charm: '💖',
-  navigator: '🧭',
+  greenThumb: 'crop',
+  tinkerer: 'wrench',
+  charm: 'heart',
+  navigator: 'compass',
 };
 
 /** Which modules each skill is best at. Navigators shine on rover expeditions. */

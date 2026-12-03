@@ -38,7 +38,7 @@ export const EVENTS: EventDef[] = [
     start: '2026-12-01',
     end: '2027-01-04',
     blurb: 'Snow that is really moondust, lights on every walkway, and cocoa in the Galley.',
-    theme: { cssClass: 'event-starlight', accent: '#E8C25A', icon: '🎄' },
+    theme: { cssClass: 'event-starlight', accent: '#E8C25A', icon: 'tree' },
     decor: ['string-lights', 'snowman', 'holiday-wreath', 'gift-bow'],
     goals: [
       { stat: 'crops', target: 30, text: 'Harvest 30 crops for the holiday feast', reward: { keepsake: 'string-lights' } },
