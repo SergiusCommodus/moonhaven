@@ -53,7 +53,7 @@ export async function openPostcard(ui: UI, frameId = 'greetings') {
     if (e.target === scrim) done();
   });
   share.addEventListener('click', async () => {
-    const r = await shareImage(blob, 'moonhaven-postcard.png', 'Greetings from Moonhaven');
+    const r = await shareImage(blob, 'astro-colony-postcard.png', 'Greetings from Astro Colony');
     if (r === 'downloaded') ui.toast('Postcard saved to your downloads.', 'good');
   });
 }
@@ -134,7 +134,7 @@ function compose(snap: ReturnType<UI['world']['snapshot']>, ui: UI, f: Frame): H
   c.font = '40px Righteous, system-ui, sans-serif';
   c.fillText(f.hello, m + 6, 66);
   c.fillStyle = f.line2;
-  const title = (ui.store.state.colonyName || 'Moonhaven').toUpperCase();
+  const title = (ui.store.state.colonyName || 'Astro Colony').toUpperCase();
   let size = 76;
   c.font = `${size}px Righteous, system-ui, sans-serif`;
   while (c.measureText(title).width > W - m * 2 - 160 && size > 36) {

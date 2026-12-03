@@ -1,6 +1,6 @@
 {
-  "name": "Moonhaven",
-  "short_name": "Moonhaven",
+  "name": "Astro Colony",
+  "short_name": "Astro Colony",
   "description": "An Astro game. A cozy retro Moon colony. Grow space potatoes, fill orders from Earth and keep your crew cheery.",
   "start_url": "./",
   "scope": "./",

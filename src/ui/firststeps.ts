@@ -48,13 +48,13 @@ export function bootToy() {
  */
 export function askName(): Promise<string> {
   const boot = document.getElementById('boot');
-  if (!boot) return Promise.resolve('Moonhaven');
+  if (!boot) return Promise.resolve('Astro Colony');
   analytics.track('tutorial_step', { step: 'name_shown', ms: stepMs() });
   return new Promise((resolve) => {
     let pick = 0;
     const input = h('input', { type: 'text', maxlength: '24', value: NAMES[0], 'aria-label': 'Colony name', autocomplete: 'off', enterkeyhint: 'go' }) as HTMLInputElement;
     const go = () => {
-      const name = input.value.trim().slice(0, 24) || 'Moonhaven';
+      const name = input.value.trim().slice(0, 24) || 'Astro Colony';
       form.classList.add('gone');
       setTimeout(() => form.remove(), 400);
       analytics.track('tutorial_step', { step: 'named', ms: stepMs() });

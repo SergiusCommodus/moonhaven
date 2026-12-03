@@ -99,7 +99,7 @@ const HELP: [IconName, string, string][] = [
 export function showHelp(ui: UI) {
   openModal(ui, 'help', 'How to play', (close) => [
     h('h2', { class: 'modal-title' }, 'How to play'),
-    h('p', { class: 'muted small' }, 'Moonhaven is calm. Nothing breaks, nothing is lost, and there is no rush.'),
+    h('p', { class: 'muted small' }, 'Astro Colony is calm. Nothing breaks, nothing is lost, and there is no rush.'),
     h('div', { class: 'help-list' }, ...HELP.map(([ic, t, d]) => h('div', { class: 'help-row' }, h('span', { class: 'set-ic' }, icon(ic)), h('div', {}, h('b', {}, t), h('div', { class: 'muted small' }, d))))),
     h('div', { class: 'btn-row center' }, h('button', { class: 'btn btn-primary btn-wide', onclick: close }, 'Got it')),
   ]);
@@ -107,12 +107,12 @@ export function showHelp(ui: UI) {
 
 export function showAbout(ui: UI) {
   openModal(ui, 'about', 'About', (close) => [
-    h('h2', { class: 'modal-title' }, 'Moonhaven'),
+    h('h2', { class: 'modal-title' }, 'Astro Colony'),
     h('p', { class: 'muted small' }, 'A cozy Moon colony. All art and sound are made in code.'),
     astroBadge(48),
     h('div', { class: 'card' },
       h('b', {}, 'Your privacy'),
-      h('p', { class: 'small' }, 'Moonhaven keeps your colony only on this device. No account, no ads, no tracking, and nothing is sent anywhere.'),
+      h('p', { class: 'small' }, 'Astro Colony keeps your colony only on this device. No account, no ads, no tracking, and nothing is sent anywhere.'),
       h('a', { class: 'link', href: './privacy.html', target: '_blank', rel: 'noopener' }, 'Read the privacy page'),
     ),
     h('p', { class: 'muted tiny center' }, `Version ${__APP_VERSION__}`),

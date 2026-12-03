@@ -17,7 +17,7 @@ export const KEEPSAKES: KeepsakeDef[] = [
   { id: 'gnome', name: 'Crater Gnome', icon: 'hat', blurb: 'He guards the potatoes. Mostly he naps.' },
   { id: 'globe', name: 'Snow Globe of Earth', icon: 'earth', blurb: 'Shake it and it snows on Kansas.' },
   { id: 'teapot', name: 'Chrome Teapot', icon: 'coffee', blurb: 'Whistles a tune when the water boils.' },
-  { id: 'pennant', name: 'Moonhaven Pennant', icon: 'flag', blurb: 'Go Moonhaven! Go team!' },
+  { id: 'pennant', name: 'Colony Pennant', icon: 'flag', blurb: 'Go Astro Colony! Go team!' },
   { id: 'radio', name: 'Ham Radio', icon: 'signal', blurb: 'Picks up ball games from Earth, two seconds late.' },
   { id: 'fishbowl', name: 'Space Fishbowl', icon: 'fish', blurb: 'Bubbles the goldfish floats very gracefully.' },
   { id: 'cactus', name: 'Potted Cactus', icon: 'cactus', blurb: 'The only plant Dot did not have to sing to.' },

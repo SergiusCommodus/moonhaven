@@ -1,5 +1,5 @@
 /**
- * Every tunable number in Moonhaven lives here.
+ * Every tunable number in Astro Colony lives here.
  * Times are in seconds unless the name says otherwise.
  * Change a number, run `npm run simulate` to see how a week plays, then save.
  *

@@ -235,7 +235,7 @@ export const sfx = {
 };
 
 // ---------- Music: the code made station, and a plug for Astro FM ----------
-// The music is a "station". Today there is one: Moonhaven's own slow chord loop, made in code.
+// The music is a "station". Today there is one: Astro Colony's own slow chord loop, made in code.
 // Astro FM stations (Space Radio) can be plugged in later with registerStation(): give it an
 // id, a name, and play/stop functions (for example, one that streams an <audio> element from
 // the Astro radio host). Nothing outside the game is loaded until a station like that is added.
@@ -309,10 +309,10 @@ function musicBar() {
   musicStep++;
 }
 
-/** Moonhaven's own music, made in code. Always there; the default station. */
+/** Astro Colony's own music, made in code. Always there; the default station. */
 const homeStation: MusicStation = {
   id: 'moonhaven',
-  name: 'Moonhaven Nights',
+  name: 'Astro Nights',
   play() {
     if (musicTimer) return;
     musicBar();

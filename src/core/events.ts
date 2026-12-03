@@ -109,7 +109,7 @@ export function craterPlan(state: GameState) {
 export function snapshotOf(state: GameState, now: number): ColonySnapshot {
   return {
     crater: state.craters,
-    name: state.colonyName || 'Moonhaven',
+    name: state.colonyName || 'Astro Colony',
     level: state.level,
     savedAt: now,
     stamps: state.stamps.length,

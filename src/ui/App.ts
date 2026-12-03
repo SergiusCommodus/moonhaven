@@ -1323,7 +1323,7 @@ export class UI {
       h('div', { class: 'burst' }),
       h('div', { class: 'big-badge pop' }, h('span', { class: 'big-badge-n' }, String(level))),
       h('h2', { class: 'modal-title' }, 'Colony level up!'),
-      h('p', { class: 'muted' }, `${this.store.state.colonyName || 'Moonhaven'} is growing. Earth sends a gift.`),
+      h('p', { class: 'muted' }, `${this.store.state.colonyName || 'Astro Colony'} is growing. Earth sends a gift.`),
       this.rewardChips(rw),
       unlocks.length ? h('div', { class: 'unlocks center' }, h('div', { class: 'section-label' }, 'New to try'), ...unlocks.map((u) => h('span', { class: 'unlock' }, icon('star', 'ic sm'), u))) : null,
       h('div', { class: 'btn-row center' }, h('button', {
@@ -1347,7 +1347,7 @@ export class UI {
       h('div', { class: 'envelope' }, icon('mail', 'ic')),
       h('div', { class: 'paper' },
         h('div', { class: 'paper-stamp' }, icon('heart', 'ic')),
-        h('p', { class: 'paper-hi' }, `Dear ${this.store.state.colonyName || 'Moonhaven'},`),
+        h('p', { class: 'paper-hi' }, `Dear ${this.store.state.colonyName || 'Astro Colony'},`),
         h('p', { class: 'paper-text' }, l.text),
         h('p', { class: 'paper-from' }, `— ${l.from}, ${l.place}`),
       ),

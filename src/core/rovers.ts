@@ -86,7 +86,7 @@ export function sendRover(state: GameState, crewId: string, routeId: string, now
   const letter = ROVER_LETTERS[Math.floor(rand() * ROVER_LETTERS.length)]
     .replaceAll('{n}', n)
     .replaceAll('{r}', r.name.toLowerCase())
-    .replaceAll('{c}', state.colonyName || 'Moonhaven');
+    .replaceAll('{c}', state.colonyName || 'Astro Colony');
   const e: Expedition = {
     id: `x${state.nextId++}`,
     crewId,

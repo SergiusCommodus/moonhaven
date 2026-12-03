@@ -52,7 +52,7 @@ export const ROVER_LINES = [
   '{n} sings the whole first act of a musical to nobody.',
   '{n} tidies the glove box. Finds a mint from 1957.',
   'Shadow of the rover is very long now. {n} waves at it.',
-  '{n} leaves a little flag that says “Hi from Moonhaven”.',
+  '{n} leaves a little flag that says “Hi from Astro Colony”.',
 ];
 
 export const ROVER_START = '{n} buckles up, honks twice and rolls out toward {r}.';

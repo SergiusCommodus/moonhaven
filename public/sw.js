@@ -1,4 +1,4 @@
-// Moonhaven offline helper. Keeps a copy of the game so it opens without internet.
+// Astro Colony offline helper. Keeps a copy of the game so it opens without internet.
 // Pages: network first (so updates arrive), falling back to the saved copy.
 // Files with hashed names: saved copy first (they never change).
 const CACHE = 'moonhaven-v4';
