@@ -12,6 +12,8 @@ import { incidentPace, settleIncident } from './incidents';
 import { ensureDaily } from './daily';
 import { ensureEvents } from './events';
 import { byLevel, buildPrice, milestoneMult, moodBonus, upgradePrice, widthMult } from './economy';
+import { maxCountOf, tileOpen, zoneGrowMult, zoneNeeds, zoneRestMult, zoneTripMult } from './zones';
+import { zoneDef } from '../config/zones';
 import { emptyPlots, levelForXp, makeModule, xpForLevel, type Cargo, type GameState, type ModuleState, type OrderItem, type OrderState } from './state';
 
 const SEC = 1000;
@@ -58,7 +60,7 @@ function habitatLevel(state: GameState): number {
 }
 
 export function moodPerHour(state: GameState): number {
-  return byLevel(BALANCE.modules.habitat.moodPerHour, habitatLevel(state)) * kindMult(state, 'habitat');
+  return byLevel(BALANCE.modules.habitat.moodPerHour, habitatLevel(state)) * kindMult(state, 'habitat') * zoneRestMult(state);
 }
 
 // ---------- Economy helpers ----------
@@ -242,7 +244,7 @@ export function countOf(state: GameState, kind: ModuleKind): number {
 }
 
 export function nextBuildCost(state: GameState, kind: ModuleKind): Cargo | null {
-  return buildPrice(kind, unitsOf(state, kind));
+  return buildPrice(kind, unitsOf(state, kind), maxCountOf(state, kind));
 }
 
 /** Colony level needed to build the next one of this kind. */
@@ -257,8 +259,8 @@ export function moduleAt(state: GameState, col: number, row: number): ModuleStat
 }
 
 export function isTileFree(state: GameState, col: number, row: number, ignoreId?: string): boolean {
-  const { cols, rows, pad } = BALANCE.grid;
-  if (col < 0 || row < 0 || col >= cols || row >= rows) return false;
+  const { pad } = BALANCE.grid;
+  if (!tileOpen(state, col, row)) return false;
   if (col === pad.col && row === pad.row) return false;
   const m = moduleAt(state, col, row);
   return !m || m.id === ignoreId;
@@ -362,6 +364,18 @@ export function build(state: GameState, kind: ModuleKind, col: number, row: numb
   return { ok: true, value: m, stamps };
 }
 
+/** Open a zone around the base: costs credits and parts, needs a colony level. */
+export function unlockZone(state: GameState, id: string, now: number): Result {
+  const why = zoneNeeds(state, id);
+  if (why) return fail(why);
+  const z = zoneDef(id)!;
+  advance(state, now);
+  state.credits -= z.credits;
+  state.parts -= z.parts;
+  state.zones.push(id);
+  return { ok: true, stamps: gainXp(state, BALANCE.xp.build * 2) };
+}
+
 export function upgradeCost(m: ModuleState) {
   return upgradePrice(m.level, m.width || 1);
 }
@@ -411,7 +425,7 @@ export function growMs(state: GameState, crop: CropId): number {
   const def = BALANCE.crops[crop];
   const first = crop === 'potato' && !state.tutorial.planted;
   const base = first ? BALANCE.crops.potato.firstGrowSeconds : def.growSeconds;
-  return Math.round((base * (first ? 1 : jobSpeed(state, 'botanist') / kindMult(state, 'greenhouse'))) * SEC);
+  return Math.round((base * (first ? 1 : (jobSpeed(state, 'botanist') / kindMult(state, 'greenhouse')) * zoneGrowMult(state))) * SEC);
 }
 
 export function plantAll(state: GameState, moduleId: string, crop: CropId, now: number): Result<number> {
@@ -494,6 +508,11 @@ export function cargoMultiplier(state: GameState, at: number): number {
   return boostActive(state, at) ? BALANCE.realLaunch.cargoMultiplier : 1;
 }
 
+/** A normal rocket trip in seconds, with the pilot's cheer and the Landing Field. */
+export function tripSeconds(state: GameState): number {
+  return BALANCE.rocket.travelSeconds * jobSpeed(state, 'pilot') * zoneTripMult(state);
+}
+
 /** Order a rocket. It launches right away on Auto and always arrives on its own. */
 export function orderRocket(state: GameState, now: number): Result<number> {
   syncRocket(state, now);
@@ -502,7 +521,7 @@ export function orderRocket(state: GameState, now: number): Result<number> {
   if (state.rocket.status === 'loading') return fail('The rocket on the pad is still loading. Launch it first.');
   advance(state, now);
   const first = state.stats.rocketsLaunched === 0;
-  const ms = Math.round((first ? BALANCE.rocket.firstTravelSeconds : BALANCE.rocket.travelSeconds * jobSpeed(state, 'pilot')) * SEC);
+  const ms = Math.round((first ? BALANCE.rocket.firstTravelSeconds : tripSeconds(state)) * SEC);
   state.rocket = { status: 'flying', launchedAt: now, arrivesAt: now + ms, tripMs: ms, liftoffScore: null };
   state.stats.rocketsLaunched += 1;
   useMood(state, 'pilot', BALANCE.crew.moodCost.launch);

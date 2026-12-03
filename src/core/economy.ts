@@ -21,9 +21,10 @@ export function growthCost(base: number, rate: number, owned: number): number {
 }
 
 /** Cost of the next tile of a kind, given how many tiles of it you already have. Null when you have them all. */
-export function buildPrice(kind: ModuleKind, unitsOwned: number): Price | null {
+/** max: most you may own (more once zones open). */
+export function buildPrice(kind: ModuleKind, unitsOwned: number, max: number = BALANCE.modules[kind].maxCount): Price | null {
   const def = BALANCE.modules[kind];
-  if (unitsOwned >= def.maxCount) return null;
+  if (unitsOwned >= max) return null;
   const k = unitsOwned - def.free;
   if (k < 0) return { credits: 0, parts: 0 };
   const rate = def.build.rate ?? BALANCE.economy.rate;

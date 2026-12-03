@@ -1,13 +1,15 @@
 import { BALANCE, CROP_IDS, RECIPE_IDS, type CropId, type ModuleKind, type RecipeId } from '../config/balance';
 import { CREW } from '../config/crew';
+import { ZONE_IDS } from '../config/zones';
 import type { CarePackage } from './extras';
 
 /**
  * Save schema version.
  * 3 = wide modules, crew skills, order boards (December 2026).
  * 4 = mishaps, colony log, rover trips, daily goals, Moon Man, events, crater snapshots.
+ * 5 = Astro Colony: 2D only, zones and sky sights. Saves from the 3D game load as they are.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export interface Cargo {
   credits: number;
@@ -230,6 +232,10 @@ export interface GameState {
   snapshots: ColonySnapshot[];
   /** The Astro look picked on the Sky page (nebula, aurora, solar, deep). Looks only. */
   look: string;
+  /** Zones opened around the base (config/zones.ts). */
+  zones: string[];
+  /** Sky sights already announced (config/sky.ts). */
+  skySeen: string[];
 }
 
 export interface IncidentState {
@@ -399,6 +405,8 @@ export function createNewState(now: number): GameState {
     events: {},
     snapshots: [],
     look: 'nebula',
+    zones: [],
+    skySeen: ['shooting'],
   };
 }
 
@@ -468,6 +476,8 @@ export function migrate(raw: unknown, now: number): GameState {
     events: s.events && typeof s.events === 'object' ? s.events : {},
     snapshots: Array.isArray(s.snapshots) ? s.snapshots : [],
     look: typeof s.look === 'string' ? s.look : 'nebula',
+    zones: Array.isArray(s.zones) ? s.zones.filter((z) => ZONE_IDS.includes(z)) : [],
+    skySeen: Array.isArray(s.skySeen) ? s.skySeen.filter((x) => typeof x === 'string') : ['shooting'],
   };
   if (merged.rocket.status === 'loading' && !merged.rocketWindow) merged.rocket.status = 'home';
   // Colonies from before the first-steps card skip it once they are past the start.

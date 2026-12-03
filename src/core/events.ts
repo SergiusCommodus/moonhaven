@@ -91,7 +91,7 @@ export function craterPlan(state: GameState) {
     keeps: [
       `All ${state.crew.length} crew members`,
       `Your ${state.stamps.length} stamps and ${state.keepsakes.length} keepsake${state.keepsakes.length === 1 ? '' : 's'}`,
-      'Your Sky look, and every Astro look opens up',
+      'Your Sky look, every Astro look, and every sky sight you have seen',
       `Pioneer Bonus: +${Math.round(next * BALANCE.prestige.pioneerBonus * 100)}% on everything you make (+${Math.round(BALANCE.prestige.pioneerBonus * 100)}% per crater)`,
       'Unopened Care Packages, today’s goals and event progress',
       `This colony, saved as a snapshot you can look at any time`,
@@ -101,6 +101,7 @@ export function craterPlan(state: GameState) {
       `Credits and parts: back to ${BALANCE.start.credits} and ${BALANCE.start.parts}, plus a welcome basket`,
       'Colony level: back to 1 (crew stay)',
       'Pantry, meals, orders and the rocket',
+      'Zones: new ground to open again around the new crater',
     ],
   };
 }
@@ -144,6 +145,7 @@ export function foundNewCrater(state: GameState, now: number, newName?: string):
     nextIncidentPlayMs: state.nextIncidentPlayMs,
     mailAt: state.mailAt,
     look: state.look,
+    skySeen: state.skySeen,
   };
   for (const k of Object.keys(state)) delete (state as unknown as Record<string, unknown>)[k];
   Object.assign(state, fresh, keep);
