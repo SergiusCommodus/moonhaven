@@ -14,7 +14,7 @@
 - M8 Holiday events and New Crater: [f685c21](https://github.com/SergiusCommodus/moonhaven/commit/f685c21)
 - M9 Photo mode, friends layer, Supabase SQL (not applied): [66855d3](https://github.com/SergiusCommodus/moonhaven/commit/66855d3)
 - M10 First 60 seconds: [d04fe14](https://github.com/SergiusCommodus/moonhaven/commit/d04fe14)
-- M10 brand add-on (Astro family look, icons, tiles, sounds, app icon): BRAND_COMMIT
+- M10 brand add-on (Astro family look, icons, tiles, sounds, app icon): [9b5a9d1](https://github.com/SergiusCommodus/moonhaven/commit/9b5a9d1)
 - Stretch (Colony cross-section camera): not built, plan written in DECISIONS.md. Time went to the 10 milestones.
 
 **3. Tests:** 18 before, 88 after (80 at M10, 8 more with the brand add-on), all passing: yes. They cover economy math, offline earnings, save migration (to schema 4), merging, all three boards, mishaps never in the first session and never while closed, Care Package contents always shown and given exactly, prestige carry-over, rovers, daily goals, the Moon Man, events, the friends layer and the first minute. The brand tests check every icon name exists, there is no emoji anywhere in the source, the four looks match the kit, looks unlock and fall back safely, and the music station hook. Production build passes.
