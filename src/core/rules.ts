@@ -13,7 +13,8 @@ import { ensureDaily } from './daily';
 import { ensureEvents } from './events';
 import { byLevel, buildPrice, milestoneMult, moodBonus, upgradePrice, widthMult } from './economy';
 import { maxCountOf, tileOpen, zoneGrowMult, zoneNeeds, zoneRestMult, zoneTripMult } from './zones';
-import { zoneDef } from '../config/zones';
+import { ZONES, zoneDef } from '../config/zones';
+import { SKY_SIGHTS } from '../config/sky';
 import { emptyPlots, levelForXp, makeModule, xpForLevel, type Cargo, type GameState, type ModuleState, type OrderItem, type OrderState } from './state';
 
 const SEC = 1000;
@@ -709,6 +710,8 @@ export function unlocksAt(level: number): string[] {
       if (l === level && l > 1) out.push(i === 0 ? `The ${BALANCE.modules[k].name}` : `${ordinal(i + 1)} ${BALANCE.modules[k].name}`);
     });
   }
+  for (const z of ZONES) if (z.level === level) out.push(`New ground: ${z.name}`);
+  for (const x of SKY_SIGHTS) if (x.level === level && level > 1) out.push(`In the sky: ${x.name}`);
   return out;
 }
 

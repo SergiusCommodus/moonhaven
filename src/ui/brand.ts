@@ -1,6 +1,6 @@
 /**
  * Astro family branding: the Astro mark, the "An Astro game" line, and the Sky page
- * of the Collection Book where the four Astro looks are picked.
+ * of the Collection Book: sky sights found so far, and the four Astro looks.
  */
 import { sfx } from '../audio/sound';
 import { analytics } from '../services/analytics';
@@ -8,6 +8,9 @@ import { buzz, h, icon } from './dom';
 import { applyTheme, THEME_ORDER, THEMES, themeOf, themeUnlocked, type ThemeId } from './theme';
 import type { UI } from './App';
 import { astroMarkSvg } from './mark';
+import { SKY_SIGHTS } from '../config/sky';
+import { skyOpen, stationPieces } from '../core/zones';
+import type { IconName } from './icons';
 
 export { astroMarkSvg };
 
@@ -33,11 +36,29 @@ function swatch(id: ThemeId): HTMLElement {
   );
 }
 
-/** The Sky page of the Collection Book: the four Astro looks for panels and the sky tint. */
+/** The Sky page of the Collection Book: sky sights, then the four Astro looks. */
 export function skyPage(ui: UI): HTMLElement {
   const s = ui.store.state;
   const cur = themeOf(s).id;
   const box = h('div', { class: 'cards' });
+  const seen = SKY_SIGHTS.filter((x) => skyOpen(s, x.id)).length;
+  box.append(h('div', { class: 'book-sub' }, h('b', {}, `Sky sights · ${seen} of ${SKY_SIGHTS.length}`)));
+  box.append(h('p', { class: 'muted small' }, 'New things show up in the sky as your colony grows. Looks only.'));
+  const sights = h('div', { class: 'sky-sights' });
+  for (const x of SKY_SIGHTS) {
+    const open = skyOpen(s, x.id);
+    const extra = x.id === 'station' && open ? ` ${Math.min(6, stationPieces(s.level))} of 6 pieces so far.` : '';
+    sights.append(
+      h('div', { class: `sight${open ? ' got' : ''}` },
+        h('span', { class: 'sight-ic' }, icon(open ? (x.icon as IconName) : 'lock', 'ic')),
+        h('div', { class: 'grow' },
+          h('b', {}, open ? x.name : '???'),
+          h('div', { class: 'muted small' }, open ? x.blurb + extra : `Reach colony level ${x.level}`),
+        ),
+      ),
+    );
+  }
+  box.append(sights, h('div', { class: 'book-sub' }, h('b', {}, 'Looks')));
   box.append(h('p', { class: 'muted small' }, 'Pick a look for the panels and the sky. Looks only: nothing else changes.'));
   for (const id of THEME_ORDER) {
     const t = THEMES[id];
